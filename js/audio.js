@@ -56,6 +56,7 @@ function tone(sec, fn) {
   return a;
 }
 
+const smoothUp = (x) => { const t = clamp(x, 0, 1); return t * t * (3 - 2 * t); };
 const LOOP = 8; // 秒。敵の音の周期はこの長さで割り切れるようにする
 const RECIPES = {
   sea: () => [0, 1].map(() => loopNoise(10, (a) => lowpass(lowpass(highpass(a, 40), 260), 500))),
@@ -88,15 +89,17 @@ const RECIPES = {
     return [normalize(tone(2.2, (t) => n[Math.floor(t * SR)] * Math.min(1, t / 0.15) * Math.exp(-t * 1.7)))];
   },
   hit: () => {
-    // 遠くの鈍い音のあと、浮き上がる泡と、明るい和音
-    const n = lowpass(lowpass(noise(4 * SR), 380), 380);
+    // 爆発の低いとどろき、降りそそぐ水、浮上とともに明るい和音。立ち上がりはゆるめて、急に鳴らさない
+    const n = lowpass(lowpass(noise(7 * SR), 420), 420), w = lowpass(highpass(noise(7 * SR), 900), 3200);
     const chord = [261.6, 329.6, 392, 523.3];
-    return [normalize(tone(4, (t) => {
-      let v = Math.min(1, t / 0.06) * (Math.exp(-t * 3) * (0.7 * Math.sin(TAU * 70 * t) + 0.35 * Math.sin(TAU * 210 * t)) + 3 * n[Math.floor(t * SR)] * Math.exp(-t * 1.6));
-      const c = t - 0.9;
-      if (c > 0) for (const [i, hz] of chord.entries()) {
-        const u = c - i * 0.14;
-        if (u > 0) v += 0.22 * Math.min(1, u / 0.08) * Math.exp(-u * 1.5) * Math.sin(TAU * hz * u);
+    return [normalize(tone(7, (t) => {
+      const i = Math.floor(t * SR), on = smoothUp(t / 0.12);
+      let v = on * (5 * n[i] * Math.exp(-t * 1.15) + 0.7 * Math.exp(-t * 2) * Math.sin(TAU * (62 - 6 * Math.min(t, 2)) * t) + 0.3 * Math.exp(-t * 2.6) * Math.sin(TAU * 185 * t));
+      v += 0.55 * w[i] * smoothUp((t - 0.4) / 1) * Math.exp(-Math.max(0, t - 1.4) * 1.1);
+      const c = t - 3;
+      if (c > 0) for (const [k, hz] of chord.entries()) {
+        const u = c - k * 0.16;
+        if (u > 0) v += 0.24 * smoothUp(u / 0.1) * Math.exp(-u * 1.3) * Math.sin(TAU * hz * u);
       }
       return v;
     }))];

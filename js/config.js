@@ -93,7 +93,41 @@ export const CFG = {
     dodgeAfter: [1.0, 0.3],// 撃たれてからよけ始めるまで（気づいていないとき、追っているとき）
     dodgeSpeed: 26,        // よける速さ。遠くから撃つほど、よけきられる
     dodgeTurn: 90,
+    trackSec: 0.25,        // 動きを記録する間隔
     hitRadius: 26,         // 敵のこの距離以内を通れば命中
+  },
+
+  // ---- 得点（出撃） ----
+  // quietSec は静かに待った1秒ごと。命中しなければ lostQuietSec のほうを使う
+  score: { hit: 500, quietSec: 10, lostQuietSec: 1, missedShot: -50, ping: -100 },
+
+  // ---- 浮上の場面（立体） ----
+  scene: {
+    showSec: 9.5,       // 命中を見せる時間（出撃）
+    showSecShort: 6.5,  // 同（練習）
+    lostSec: 6.5,       // 命中せずに終わったとき
+    riseAfterBlast: 2.2,// 爆発してから、敵が浮き上がり始めるまで
+    blast: 1,           // 爆発の大きさ
+    riseSec: 3.4,       // 浮き上がるまで
+    fps: 30,
+    maxDpr: 1.25,       // 描く細かさの上限（軽くするため）
+    slowMs: 48,         // 1枚にこれより時間がかかる端末では、細かさを自動で下げる
+    mirrorSize: 512,    // 水面に映る像の細かさ
+    distance: 84, eyeHeight: 9, lookX: -1.5, lookTall: 3, lookWide: 5, // カメラ
+    fovTall: 46, fovWide: 27,
+    yawDeg: 24,         // 船体の向き（0で艦首がこちらを向く）
+    float: -1.3,        // 浮く高さ
+    swell: 1,           // 波の大きさ
+  },
+
+  // ---- 答え合わせ（上からの映像） ----
+  replay: {
+    seconds: 11,        // 全体をこの秒数に早回しする
+    slow: 0.22,         // 山場での遅さ（1で変化なし）
+    ringSpeed: 90,      // ピンの輪が広がる速さ（メートル毎秒）
+    maxScale: 1.6,      // 拡大の上限（1メートルが何ピクセルか）
+    backDeg: 120,       // 正面からこれ以上ずれていれば「真後ろ」
+    backMeters: 170,    // 真後ろをこの距離より近く通られたら知らせる
   },
 
   // ---- その他の音（大きな音を急に鳴らさない） ----

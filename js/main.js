@@ -1,7 +1,9 @@
 import { CFG } from './config.js';
 import * as sound from './audio.js';
 import * as turn from './turn.js';
-import { createDuel, bearing } from './duel.js';
+import { createDuel, bearing, peak, score } from './duel.js';
+import { playReplay } from './replay.js';
+import { createScene } from './scene.js';
 import { LANGS, detect, setLang, lang, tr, fullTitle } from './i18n.js';
 
 const $ = (id) => document.getElementById(id);
@@ -106,6 +108,18 @@ function begin() {
   else { say(tr('go')); round(); }
   requestAnimationFrame(frame);
 }
+// 浮上の場面を出す、しまう
+let scene = null;
+const STILL = matchMedia('(prefers-reduced-motion: reduce)').matches;
+function surface(kind) { // 'hit'（爆発のあと浮上）、'lost'、'empty'
+  $('play').classList.add('hit');
+  scene?.play(kind, STILL);
+}
+function dive() {
+  scene?.stop();
+  $('play').classList.remove('hit');
+}
+
 // ----- 出撃（一騎打ち） -----
 let duel = null, lines = [], reveal = null, heardAt = -1e9, nextCreak = 0, nextBreath = 0, thrustOn = false;
 const relTo = (o) => bearing(duel.me, o) - heading;
@@ -119,7 +133,7 @@ function sortie() {
   nextBreath = 0;
   phase = 'listen';
   startedAt = performance.now();
-  $('play').classList.remove('hit', 'noflag');
+  dive();
   $('verdict').hidden = true;
   $('fire').disabled = false;
   drawAmmo();
@@ -159,14 +173,13 @@ function endDuel(how) {
   sound.enemyOff();
   sound.setSelf(0);
   sound.play(how === 'hit' ? 'hit' : 'miss');
-  $('play').classList.toggle('noflag', how === 'empty');
-  $('play').classList.add('hit');
+  surface(how === 'caught' ? 'lost' : how);
   const head = tr({ hit: 'hit', caught: 'lose', empty: 'empty' }[how]);
   $('verdict').querySelector('strong').textContent = head;
   $('verdict').querySelector('span').textContent = '';
   $('verdict').hidden = false;
   say(head);
-  timer = setTimeout(next, CFG.nextSec * 1000);
+  timer = setTimeout(next, (!scene?.ok ? CFG.nextSec : how === 'hit' ? CFG.scene.showSec : CFG.scene.lostSec) * 1000);
 }
 function runDuel(dt, now) {
   duel.step(dt, heading, thrustOn || keys.up);
@@ -181,19 +194,49 @@ function runDuel(dt, now) {
   }
   if (duel.hunted && duel.time > nextBreath) { sound.play('breath'); nextBreath = duel.time + 4 - duel.lock; }
 }
+// 答え合わせ：上から見た動き
+let stopReplay = null;
+function showReplay() {
+  stopReplay?.();
+  const m = peak(duel), told = { found: 'found', escaped: 'lost' };
+  const line = m.back ? tr('mBack', { n: m.dist }) : `${tr('close')} ${m.dist} m`;
+  const over = tr({ hit: 'hit', caught: 'lose', empty: 'empty' }[duel.over]);
+  const captions = duel.events.filter((e) => told[e.what]).map((e) => ({ t: e.t, text: tr(told[e.what]) }));
+  $('caption').textContent = '';
+  show('replay-view');
+  sound.setSea(true);
+  stopReplay = playReplay($('map'), duel, m, { me: tr('me'), enemy: tr('enemy'), captions }, {
+    still: STILL,
+    onCaption: (t) => { $('caption').textContent = t; },
+    onPeak: () => { $('caption').textContent = line; sound.play('ready'); },
+    onDone: () => { $('caption').textContent = m.back ? line : over; say(`${over}. ${line}`); },
+  });
+}
 function finishDuel() {
   leave();
   const d = duel, m = Math.round(d.closest);
   const sec = new Intl.NumberFormat(`${lang()}-u-nu-latn`, { style: 'unit', unit: 'second', unitDisplay: 'short', maximumFractionDigits: 0 }).format(d.quiet);
-  store.set('sonar.duel', [{ at: Date.now(), end: d.over, sec: Math.round(d.time), quiet: Math.round(d.quiet), closest: m, shots: d.shots, pings: d.pings }, ...store.get('sonar.duel', [])].slice(0, 50));
+  const past = store.get('sonar.duel', []);
+  const entry = { at: Date.now(), end: d.over, sec: Math.round(d.time), quiet: Math.round(d.quiet), closest: m, shots: d.shots, pings: d.pings };
+  const got = score(entry), best = Math.max(store.get('sonar.best', 0), ...past.map(score));
+  store.set('sonar.duel', [entry, ...past].slice(0, 50));
+  store.set('sonar.best', Math.max(best, got));
+  $('r-score').querySelector('strong').textContent = got;
+  $('r-score').querySelector('em').textContent = got > best ? tr('newBest') : `${tr('best')} ${best}`;
   shareLine = tr('dshare', { c: `${m} m`, q: sec });
   $('r-how').textContent = tr({ hit: 'hit', caught: 'lose', empty: 'empty' }[d.over]);
   $('r-close').textContent = `${m} m`;
   $('r-quiet').textContent = sec;
   $('r-shots').textContent = d.shots;
   $('r-pings').textContent = d.pings;
+  showReplay();
+}
+function leaveReplay() {
+  stopReplay?.();
+  stopReplay = null;
+  sound.setSea(false);
   showResult(true);
-  say(`${$('r-how').textContent}. ${tr('close')} ${m} m. ${tr('quiet')} ${sec}`);
+  say(`${$('r-how').textContent}. ${tr('score')} ${$('r-score').querySelector('strong').textContent}. ${tr('close')} ${$('r-close').textContent}. ${tr('quiet')} ${$('r-quiet').textContent}`);
 }
 
 // ----- 練習 -----
@@ -203,7 +246,7 @@ function round() {
   enemyAt = heading + (Math.random() < 0.5 ? -away : away);
   phase = 'listen';
   startedAt = performance.now();
-  $('play').classList.remove('hit', 'noflag');
+  dive();
   $('verdict').hidden = true;
   $('fire').disabled = false;
   $('fire').classList.remove('wait');
@@ -234,14 +277,14 @@ function judge() {
   phase = 'verdict';
   sound.enemyOff();
   sound.play(hit ? 'hit' : 'miss');
-  $('play').classList.toggle('hit', hit);
+  if (hit) surface('hit');
   const head = tr(hit ? 'hit' : 'miss');
   const detail = hit ? tr('off', { n: Math.abs(err) }) : tr(err > 0 ? 'offR' : 'offL', { n: Math.abs(err) });
   $('verdict').querySelector('strong').textContent = head;
   $('verdict').querySelector('span').textContent = detail;
   $('verdict').hidden = false;
   say(`${head}. ${detail}`);
-  timer = setTimeout(next, CFG.nextSec * 1000);
+  timer = setTimeout(next, (hit && scene?.ok ? CFG.scene.showSecShort : CFG.nextSec) * 1000);
 }
 function next() {
   if (phase !== 'verdict') return;
@@ -262,13 +305,13 @@ function leave() {
   sound.setSea(false);
   lock?.release().catch(() => {});
   lock = null;
-  $('play').classList.remove('hit');
+  dive();
 }
 
 // ---------- 結果 ----------
 let shareLine = '';
 function showResult(isDuel) {
-  $('r-how').hidden = $('r-duel').hidden = !isDuel;
+  $('r-how').hidden = $('r-duel').hidden = $('r-score').hidden = $('watch').hidden = !isDuel;
   $('r-aim').hidden = $('r-list').hidden = isDuel;
   if (isDuel) $('r-past').hidden = true;
   show('result');
@@ -525,10 +568,18 @@ $('quit').addEventListener('click', () => { leave(); show('title'); });
 $('next').addEventListener('click', next);
 $('again').addEventListener('click', () => { sound.resume(); begin(); });
 $('share').addEventListener('click', share);
+$('to-result').addEventListener('click', leaveReplay);
+$('watch').addEventListener('click', () => { sound.resume(); showReplay(); });
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) { releaseAll(); return sound.suspend(); }
   turn.reset();
   if (screen === 'play') { sound.resume(); keepAwake(); }
+  if (screen === 'replay-view') sound.resume();
 });
 
-sound.prepare((p) => { loaded = p * 0.99; drawLoading(); }).then(() => { loaded = 1; drawLoading(); });
+// 音と、浮上の場面の描画を、出撃の前に用意する
+sound.prepare((p) => { loaded = p * 0.85; drawLoading(); }).then(() => {
+  scene = createScene($('surface'));
+  loaded = 1;
+  drawLoading();
+});

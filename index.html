@@ -18,6 +18,8 @@
 <link rel="modulepreload" href="js/config.js">
 <link rel="modulepreload" href="js/audio.js">
 <link rel="modulepreload" href="js/duel.js">
+<link rel="modulepreload" href="js/replay.js">
+<link rel="modulepreload" href="js/scene.js">
 <link rel="modulepreload" href="js/turn.js">
 <link rel="modulepreload" href="js/i18n.js">
 </head>
@@ -78,23 +80,7 @@
 
 <main id="play" hidden dir="ltr">
   <canvas id="view" aria-hidden="true"></canvas>
-  <svg id="surface" viewBox="0 0 400 800" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
-    <defs>
-      <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#4fa9d8"/><stop offset="1" stop-color="#fbe9c6"/></linearGradient>
-      <linearGradient id="sea" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3a9fb5"/><stop offset="1" stop-color="#0d4a66"/></linearGradient>
-    </defs>
-    <rect x="-400" width="1200" height="440" fill="url(#sky)"/>
-    <circle cx="290" cy="330" r="34" fill="#fffaf0"/>
-    <path d="M-400 430H800V470H-400z" fill="#6fc0cb"/>
-    <g id="sub">
-      <path d="M60 470q8-34 60-36h150q58 2 78 36-20 34-78 36H120q-52-2-60-36z" fill="#2b3a45"/>
-      <path d="M178 436l8-50h54l6 50z" fill="#33454f"/>
-      <path d="M222 386v-34h5v34z" fill="#22303a"/>
-      <g class="flag"><path d="M196 386v-70" stroke="#d9e2e6" stroke-width="3"/>
-      <path d="M196 317q-14-7-27 0t-27 0v32q14 7 27 0t27 0z" fill="#fff"/></g>
-    </g>
-    <path d="M-400 466q25-9 50 0t50 0 50 0 50 0 50 0 50 0 50 0 50 0 50 0 50 0 50 0 50 0 50 0 50 0 50 0 50 0 50 0 50 0 50 0 50 0 50 0 50 0 50 0 50 0V800H-400z" fill="url(#sea)"/>
-  </svg>
+  <canvas id="surface" aria-hidden="true"></canvas>
   <button id="quit" data-label="quit">✕</button>
   <div id="count"></div>
   <div id="verdict" hidden>
@@ -105,9 +91,16 @@
   <button id="fire"><span><b></b><i></i></span></button>
 </main>
 
+<main id="replay-view" hidden>
+  <canvas id="map" aria-hidden="true"></canvas>
+  <p id="caption"></p>
+  <button id="to-result" data-t="result"></button>
+</main>
+
 <main id="result" class="screen" hidden>
   <h2 data-t="result" tabindex="-1"></h2>
   <p id="r-how"></p>
+  <div id="r-score"><span data-t="score"></span><strong dir="ltr"></strong><em></em></div>
   <dl id="r-duel">
     <div><dt data-t="close"></dt><dd id="r-close" dir="ltr"></dd></div>
     <div><dt data-t="quiet"></dt><dd id="r-quiet" dir="ltr"></dd></div>
@@ -123,6 +116,7 @@
   <div class="stack">
     <button id="again" class="primary" data-t="again"></button>
     <button id="share" data-t="share"></button>
+    <button id="watch" data-t="watch"></button>
     <button data-go="title" data-t="home"></button>
   </div>
 </main>

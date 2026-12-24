@@ -19,7 +19,16 @@ export function createDuel(on = () => {}, rand = Math.random) {
     me, foe, torpedo: null, reload: 0,
     time: 0, noise: 0, dist: gap(me, foe), closest: gap(me, foe), quiet: 0,
     shots: 0, pings: 0, alert: 0, lock: 0, hunted: false, over: null,
+    track: [], events: [], fired: [], // 答え合わせ用の記録
   };
+  const tell = on;
+  on = (what, value) => {
+    const by = what === 'foePing' ? foe : me;
+    s.events.push({ t: s.time, what, x: by.x, y: by.y });
+    tell(what, value);
+  };
+  const record = (heading) => s.track.push({ t: s.time, mx: me.x, my: me.y, mh: heading, fx: foe.x, fy: foe.y, fh: foe.h, noise: s.noise, hunted: s.hunted, dist: s.dist });
+  const landed = () => { const f = s.fired.at(-1); if (f && s.torpedo) f.run = s.torpedo.run; };
   let known = null, goal = null, nextPing = 0;
 
   // 見回り中の行き先：自艦の近くを通り過ぎる。時間がたつほど近くを通る
@@ -38,13 +47,15 @@ export function createDuel(on = () => {}, rand = Math.random) {
       on('found');
     }
   };
-  const end = (how) => { s.over = how; on('end', how); };
+  let facing = 0;
+  const end = (how) => { landed(); record(facing); s.over = how; on('end', how); };
   patrol();
   foe.h = bearing(foe, goal);
 
   s.fire = (heading) => {
     if (s.over || s.torpedo || s.reload > 0 || s.shots >= C.torpedoes) return false;
     s.shots++;
+    s.fired.push({ t: s.time, x: me.x, y: me.y, h: heading });
     const side = Math.sign(wrap(foe.h - heading)) || 1; // いまの進みに近い側へよける
     s.torpedo = { x: me.x, y: me.y, h: heading, run: 0, wait: C.dodgeAfter[s.hunted ? 1 : 0], away: heading + 90 * side };
     noticed(C.launchAlert);
@@ -53,11 +64,14 @@ export function createDuel(on = () => {}, rand = Math.random) {
   s.ping = () => {
     if (s.over || s.pings >= C.pings) return false;
     s.pings++;
+    s.events.push({ t: s.time, what: 'ping', x: me.x, y: me.y });
     noticed(1);
     return true;
   };
   s.step = (dt, heading, thrust) => {
     if (s.over) return;
+    facing = heading;
+    if (!s.track.length || s.time - s.track.at(-1).t >= C.trackSec) record(heading);
     s.time += dt;
     s.reload = Math.max(0, s.reload - dt);
     // 自艦：押すと進み、離すと惰行する
@@ -109,6 +123,7 @@ export function createDuel(on = () => {}, rand = Math.random) {
         if (gap(t, foe) < C.hitRadius) return end('hit');
       }
       if ((t.run += C.torpedoSpeed * dt) > C.torpedoRange) {
+        landed();
         s.torpedo = null;
         s.reload = C.reloadSec;
         on('missed');
@@ -117,4 +132,18 @@ export function createDuel(on = () => {}, rand = Math.random) {
     }
   };
   return s;
+}
+
+/** 終わった出撃から山場を選ぶ。気づかないうちに真後ろを通られた瞬間があれば、それを優先する。 */
+export function peak(s) {
+  const R = CFG.replay;
+  const near = (list) => list.reduce((a, b) => (b.dist < a.dist ? b : a));
+  const off = (p) => Math.abs(wrap(Math.atan2(p.fx - p.mx, p.fy - p.my) / RAD - p.mh));
+  const back = s.track.filter((p) => !p.hunted && p.dist < R.backMeters && off(p) > R.backDeg);
+  const p = near(back.length ? back : s.track);
+  return { t: p.t, dist: Math.round(p.dist), back: back.length > 0 };
+}
+export function score({ end, quiet, shots, pings }) {
+  const S = CFG.score, hit = end === 'hit';
+  return Math.max(0, Math.round((hit ? S.hit : 0) + quiet * (hit ? S.quietSec : S.lostQuietSec) + (shots - (hit ? 1 : 0)) * S.missedShot + pings * S.ping));
 }
