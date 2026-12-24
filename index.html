@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>無音潜航</title>
+<meta name="description" content="画面は真っ暗。耳だけで敵の潜水艦を見つけ出せ。スマホを向けて音を探す潜水艦ゲーム。">
+<meta name="theme-color" content="#02070b">
+<meta property="og:type" content="website">
+<meta property="og:title" content="無音潜航 / Silent Sonar: Submarine Hunt">
+<meta property="og:description" content="画面は真っ暗。耳だけで敵の潜水艦を見つけ出せ。The screen is dark. Find the submarine by ear.">
+<meta property="og:url" content="https://techgymjp.github.io/sonar/">
+<meta property="og:image" content="https://techgymjp.github.io/sonar/img/og.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="img/icon.png">
+<link rel="apple-touch-icon" href="img/icon.png">
+<link rel="stylesheet" href="css/style.css">
+<link rel="modulepreload" href="js/config.js">
+<link rel="modulepreload" href="js/audio.js">
+<link rel="modulepreload" href="js/turn.js">
+<link rel="modulepreload" href="js/i18n.js">
+</head>
+<body>
+
+<main id="title" class="screen">
+  <svg class="mark" viewBox="0 0 300 300" aria-hidden="true">
+    <circle cx="150" cy="150" r="118"/>
+    <g transform="rotate(38 150 150)"><path class="beam" d="M150 150V32"/><path class="wave" d="M150 122q-5-4 0-8t0-8q-13-5 0-10t0-10q-13-5 0-10t0-8q-5-4 0-8"/></g>
+  </svg>
+  <h1><span data-t="t">無音潜航</span><small data-t="t2"></small></h1>
+  <div class="stack">
+    <button id="start" class="primary" disabled></button>
+    <button id="how-open" data-t="how">遊び方</button>
+    <select id="lang" data-label="lang"></select>
+  </div>
+</main>
+
+<main id="how" class="screen" hidden>
+  <h2 data-t="how" tabindex="-1"></h2>
+  <ol>
+    <li data-t="h1"></li>
+    <li data-device="h2"></li>
+    <li data-t="h3"></li>
+    <li data-device="h4"></li>
+    <li data-t="h5"></li>
+  </ol>
+  <p data-t="sit"></p>
+  <div class="stack"><button class="primary" data-go="title" data-t="back"></button></div>
+</main>
+
+<main id="check" class="screen" hidden>
+  <h2 data-t="check" tabindex="-1"></h2>
+  <p data-t="seq"></p>
+  <div class="speakers" dir="ltr" aria-hidden="true">
+    <span data-t="left"></span><span data-t="front"></span><span data-t="right"></span>
+  </div>
+  <p data-t="no"></p>
+  <label id="turn-row" hidden><input type="checkbox" id="turn"><span data-t="turn"></span></label>
+  <p id="denied" class="note" data-t="denied" hidden></p>
+  <p class="note" data-t="sit"></p>
+  <div class="stack">
+    <button id="heard" class="primary" data-t="heard"></button>
+    <button id="replay" data-t="replay"></button>
+  </div>
+</main>
+
+<main id="play" hidden dir="ltr">
+  <canvas id="view" aria-hidden="true"></canvas>
+  <svg id="surface" viewBox="0 0 400 800" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+    <defs>
+      <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#4fa9d8"/><stop offset="1" stop-color="#fbe9c6"/></linearGradient>
+      <linearGradient id="sea" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3a9fb5"/><stop offset="1" stop-color="#0d4a66"/></linearGradient>
+    </defs>
+    <rect x="-400" width="1200" height="440" fill="url(#sky)"/>
+    <circle cx="290" cy="330" r="34" fill="#fffaf0"/>
+    <path d="M-400 430H800V470H-400z" fill="#6fc0cb"/>
+    <g id="sub">
+      <path d="M60 470q8-34 60-36h150q58 2 78 36-20 34-78 36H120q-52-2-60-36z" fill="#2b3a45"/>
+      <path d="M178 436l8-50h54l6 50z" fill="#33454f"/>
+      <path d="M222 386v-34h5v34z" fill="#22303a"/>
+      <path d="M196 386v-70" stroke="#d9e2e6" stroke-width="3"/>
+      <path d="M196 317q-14-7-27 0t-27 0v32q14 7 27 0t27 0z" fill="#fff"/>
+    </g>
+    <path d="M-400 466q25-9 50 0t50 0 50 0 50 0 50 0 50 0 50 0 50 0 50 0 50 0 50 0 50 0 50 0 50 0 50 0 50 0 50 0 50 0 50 0 50 0 50 0 50 0 50 0 50 0V800H-400z" fill="url(#sea)"/>
+  </svg>
+  <button id="quit" data-label="quit">✕</button>
+  <div id="count"></div>
+  <div id="verdict" hidden>
+    <strong></strong><span></span>
+    <button id="next" data-t="next"></button>
+  </div>
+  <button id="fire"><span data-t="fire"></span></button>
+</main>
+
+<main id="result" class="screen" hidden>
+  <h2 data-t="result" tabindex="-1"></h2>
+  <dl>
+    <div><dt data-t="hits"></dt><dd id="r-hits" dir="ltr"></dd></div>
+    <div><dt data-t="avg"></dt><dd id="r-avg" dir="ltr"></dd></div>
+  </dl>
+  <ol id="r-list" dir="ltr"></ol>
+  <section id="r-past"><h3 data-t="past"></h3><ul></ul></section>
+  <div class="stack">
+    <button id="again" class="primary" data-t="again"></button>
+    <button id="share" data-t="share"></button>
+    <button data-go="title" data-t="home"></button>
+  </div>
+</main>
+
+<div id="live" aria-live="polite"></div>
+<div id="toast" aria-hidden="true"></div>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>
