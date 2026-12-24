@@ -26,6 +26,11 @@ export const CFG = {
     fadeIn: 0.9,        // 鳴り始めにかける時間
   },
 
+  // ---- 敵ではない音（low＝低い音、high＝細かい音） ----
+  whale: { volume: 0.62, low: 0.5, high: 0.4, fadeIn: 1.2 },
+  cargo: { volume: 0.7, low: 0.55, high: 0.45, fadeIn: 1.2 },
+  shrimp: 0.035,        // エビのはじける音（にぎやかな海だけ）
+
   // ---- 正面からのずれによる音の変わり方 ----
   space: {
     focusDeg: 24,       // 正面の「はっきり聞こえる幅」。小さいほど正面が鋭くなる
@@ -97,9 +102,32 @@ export const CFG = {
     hitRadius: 26,         // 敵のこの距離以内を通れば命中
   },
 
+  // ---- にぎやかな海 ----
+  busy: {
+    whales: 2,
+    whaleStart: [130, 330], // クジラが現れる距離
+    whaleSpeed: 4,
+    whaleRoam: 300,        // 自艦からこの範囲を泳ぐ
+    whaleScare: 55,        // 魚雷がこの距離まで近づくと、よけて怒る
+    whaleRush: 34,         // 怒って向かってくる速さ
+    ramAlert: 0.4,         // 体当たりの音で敵に気づかれる度合い
+    dazeSec: 3.5,          // 体当たりのあと、向きの線が消えている時間
+    dazeDeg: [120, 300],   // 体当たりで回される角度
+    cargoStart: 480,       // 貨物船が現れる距離
+    cargoPass: [110, 260], // 自艦のどれくらい近くを通るか
+    cargoSpeed: 9,
+    cargoRadius: 38,       // 魚雷がこの距離に入ると失敗
+  },
+
+  // ---- 耳ならし ----
+  ear: { rounds: 10, spreadDeg: 60, dist: [110, 260], nextSec: 1.8 },
+
+  // ---- 読み上げ ----
+  voice: { rate: 1.1, volume: 0.9 },
+
   // ---- 得点（出撃） ----
   // quietSec は静かに待った1秒ごと。命中しなければ lostQuietSec のほうを使う
-  score: { hit: 500, quietSec: 10, lostQuietSec: 1, missedShot: -50, ping: -100 },
+  score: { hit: 500, quietSec: 10, lostQuietSec: 1, missedShot: -50, ping: -100, whale: -100 },
 
   // ---- 浮上の場面（立体） ----
   scene: {
@@ -135,7 +163,7 @@ export const CFG = {
   ambience: 0.1,        // 海の音
   selfNoise: 0.42,      // 全速で進むときの、自分の水音
   fxCeiling: 0.4,       // 効果音はどれもこの音量を超えない
-  fx: { launch: 0.25, hit: 0.38, miss: 0.22, ready: 0.18, test: 0.32, ping: 0.26, echo: 0.2, foePing: 0.36, creak: 0.1, drip: 0.07, breath: 0.09 },
+  fx: { launch: 0.25, hit: 0.38, miss: 0.22, ready: 0.18, test: 0.32, ping: 0.26, echo: 0.2, foePing: 0.36, creak: 0.1, drip: 0.07, breath: 0.09, ram: 0.38, right: 0.2 },
 
   // ---- 画面 ----
   view: {

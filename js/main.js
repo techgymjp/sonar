@@ -1,5 +1,6 @@
 import { CFG } from './config.js';
 import * as sound from './audio.js';
+import * as speak from './speak.js';
 import * as turn from './turn.js';
 import { createDuel, bearing, peak, score } from './duel.js';
 import { playReplay } from './replay.js';
@@ -13,7 +14,7 @@ const store = {
   get(k, d) { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } },
   set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} },
 };
-const say = (text) => { $('live').textContent = text; };
+const say = speak.say;
 
 // ---------- 画面の切り替え ----------
 let screen = 'title';
@@ -29,6 +30,9 @@ function applyLang(code, save) {
   $('lang').value = code;
   $('pc-keys').hidden = TOUCH;
   $('pc-keys').textContent = [['↑', 'fwd'], ['Space', 'fire'], ['P', 'ping'], ['Enter', 'line']].map(([k, t]) => `${k}: ${tr(t)}`).join(' / ');
+  drawKinds();
+  document.querySelector('[data-aid=left]').textContent = `${tr('left')} ${AID_DEG}°`;
+  document.querySelector('[data-aid=right]').textContent = `${tr('right')} ${AID_DEG}°`;
   drawLoading();
 }
 
@@ -36,7 +40,7 @@ function applyLang(code, save) {
 let loaded = 0;
 function drawLoading() {
   $('start').textContent = loaded < 1 ? `${tr('loading')} ${Math.round(loaded * 100)}%` : tr('start');
-  $('start').disabled = $('practice').disabled = loaded < 1;
+  for (const id of ['start', 'busy', 'ear-open']) $(id).disabled = loaded < 1;
 }
 
 // ---------- 音の確認 ----------
@@ -59,12 +63,13 @@ function stopTest() {
   document.querySelectorAll('.speakers .on').forEach((l) => l.classList.remove('on'));
 }
 function onStart(kind) {
-  mode = kind;
+  want = kind;
   // 音の開始と向きの許可は、どちらもこのタップの中で求める
   sound.start();
   const asked = TOUCH && !turnOK ? turn.request(onTurn) : null;
-  if (checked) return begin();
+  if (checked) return enter();
   show('check');
+  if (speak.isOn()) say([tr('check'), tr('seq'), tr('no'), tr('sit')].join(' '));
   testSound();
   asked?.then((ok) => {
     turnOK = ok;
@@ -75,7 +80,19 @@ function onStart(kind) {
 }
 
 // ---------- 遊び ----------
-let mode = 'duel';       // duel（出撃）か practice（練習）
+let want = 'duel';       // 音の確認のあとに始めるもの。duel、busy、ear
+let mode = 'duel';       // duel（出撃とにぎやかな海）か practice（方向当て）
+let busy = false;
+const AID_DEG = 15;
+function enter() {
+  stopTest();
+  checked = true;
+  sound.resume();
+  if (want === 'ear') return openEar();
+  mode = 'duel';
+  busy = want === 'busy';
+  begin();
+}
 let phase = 'idle';      // idle → listen → （練習だけ torpedo）→ verdict
 let heading = 0;         // 聞いている方向（右回りが正）
 let enemyAt = 0, shotAt = 0, shotTime = 0, startedAt = 0;
@@ -92,8 +109,6 @@ async function keepAwake() {
 }
 function begin() {
   sound.resume();
-  stopTest();
-  checked = true;
   log = [];
   turned = false;
   heading = 0;
@@ -123,12 +138,20 @@ function dive() {
 // ----- 出撃（一騎打ち） -----
 let duel = null, lines = [], reveal = null, heardAt = -1e9, nextCreak = 0, nextBreath = 0, thrustOn = false;
 const relTo = (o) => bearing(duel.me, o) - heading;
+const voiceOf = (c, i) => (c.kind === 'cargo' ? 'cargo' : `whale${i % 2}`);
+const ENDS = { hit: 'hit', caught: 'lose', empty: 'empty', cargo: 'cargoEnd' };
+let daze = null; // クジラに体当たりされたあと
+function hearAll(now) {
+  sound.point('enemy', relTo(duel.foe), now, sound.carry(duel.dist, duel.noise));
+  duel.others.forEach((c, i) => sound.point(voiceOf(c, i), relTo(c), now, sound.carry(Math.hypot(c.x - duel.me.x, c.y - duel.me.y), duel.noise)));
+}
 function sortie() {
   clearTimeout(timer);
   lines = [];
   reveal = null;
   thrustOn = false;
-  duel = createDuel(onDuel);
+  daze = null;
+  duel = createDuel(onDuel, Math.random, busy);
   nextCreak = 5;
   nextBreath = 0;
   phase = 'listen';
@@ -137,10 +160,12 @@ function sortie() {
   $('verdict').hidden = true;
   $('fire').disabled = false;
   drawAmmo();
-  say(tr('dgo'));
+  say(`${tr('dgo')} ${speak.isOn() ? tr('vc') : ''}`);
   sound.play('ready');
-  sound.enemyPoint(relTo(duel.foe), true, sound.carry(duel.dist));
-  sound.enemyOn();
+  hearAll(true);
+  sound.voiceOn('enemy');
+  duel.others.forEach((c, i) => sound.voiceOn(voiceOf(c, i)));
+  sound.setShrimp(busy);
 }
 function drawAmmo() {
   const d = mode === 'duel' && duel;
@@ -151,14 +176,25 @@ function onDuel(what, how) {
   if (what === 'foePing') {
     heardAt = performance.now();
     sound.playFrom('foePing', relTo(duel.foe), Math.max(0.35, 1 - duel.dist / 700));
-  } else if (what === 'missed') { sound.play('miss'); say(tr('miss')); }
+  } else if (what === 'missed') { sound.play('miss'); say(`${tr('miss')}. ${tr('torpLeft', { n: CFG.duel.torpedoes - duel.shots })}`); }
+  else if (what === 'ram') ram(how);
   else if (what === 'found') say(tr('found'));
   else if (what === 'escaped') { sound.play('ready'); say(tr('lost')); }
   else if (what === 'end') endDuel(how);
 }
+function ram() {
+  const by = (Math.random() < 0.5 ? -1 : 1) * (CFG.busy.dazeDeg[0] + Math.random() * (CFG.busy.dazeDeg[1] - CFG.busy.dazeDeg[0]));
+  daze = { at: performance.now(), by, done: 0 };
+  lines = []; // 向きが分からなくなるので、残した線も消える
+  sound.play('ram');
+  say(tr('ram'));
+}
 function firePing() {
   if (mode !== 'duel' || phase !== 'listen' || !duel.ping()) return;
-  reveal = { at: performance.now(), x: duel.foe.x, y: duel.foe.y, h: duel.foe.h };
+  reveal = { at: performance.now(), x: duel.foe.x, y: duel.foe.y, h: duel.foe.h, others: duel.others.map((c) => ({ ...c })) };
+  // 見えた内容を声でも伝える
+  const deg = Math.round(sound.wrap(relTo(duel.foe)));
+  say(`${tr('enemy')}: ${tr(deg < 0 ? 'left' : 'right')} ${Math.abs(deg)}°, ${Math.round(duel.dist)} m. ${tr('ping')} ${CFG.duel.pings - duel.pings}`);
   sound.play('ping');
   sound.playFrom('echo', relTo(duel.foe), 1 - Math.min(0.6, duel.dist / 800), duel.dist / 400);
   drawAmmo();
@@ -170,11 +206,11 @@ function mark() {
 function endDuel(how) {
   phase = 'verdict';
   $('fire').disabled = $('fwd').disabled = true;
-  sound.enemyOff();
+  sound.allOff();
   sound.setSelf(0);
   sound.play(how === 'hit' ? 'hit' : 'miss');
-  surface(how === 'caught' ? 'lost' : how);
-  const head = tr({ hit: 'hit', caught: 'lose', empty: 'empty' }[how]);
+  surface({ hit: 'hit', caught: 'lost' }[how] ?? 'empty');
+  const head = tr(ENDS[how]);
   $('verdict').querySelector('strong').textContent = head;
   $('verdict').querySelector('span').textContent = '';
   $('verdict').hidden = false;
@@ -184,7 +220,13 @@ function endDuel(how) {
 function runDuel(dt, now) {
   duel.step(dt, heading, thrustOn || keys.up);
   if (phase !== 'listen') return;
-  sound.enemyPoint(relTo(duel.foe), false, sound.carry(duel.dist, duel.noise));
+  if (daze) { // 1.6秒かけて振り回される
+    const p = Math.min(1, (now - daze.at) / 1600), to = daze.by * (1 - (1 - p) ** 3);
+    heading += to - daze.done;
+    daze.done = to;
+    if (now - daze.at > CFG.busy.dazeSec * 1000) daze = null;
+  }
+  hearAll(false);
   sound.setSelf(duel.noise);
   $('fire').classList.toggle('wait', !!duel.torpedo || duel.reload > 0);
   // 艦の中の音。静かなときのきしみと水滴、追われているときの息
@@ -198,14 +240,14 @@ function runDuel(dt, now) {
 let stopReplay = null;
 function showReplay() {
   stopReplay?.();
-  const m = peak(duel), told = { found: 'found', escaped: 'lost' };
+  const m = peak(duel), told = { found: 'found', escaped: 'lost', ram: 'ram' };
   const line = m.back ? tr('mBack', { n: m.dist }) : `${tr('close')} ${m.dist} m`;
-  const over = tr({ hit: 'hit', caught: 'lose', empty: 'empty' }[duel.over]);
+  const over = tr(ENDS[duel.over]);
   const captions = duel.events.filter((e) => told[e.what]).map((e) => ({ t: e.t, text: tr(told[e.what]) }));
   $('caption').textContent = '';
   show('replay-view');
   sound.setSea(true);
-  stopReplay = playReplay($('map'), duel, m, { me: tr('me'), enemy: tr('enemy'), captions }, {
+  stopReplay = playReplay($('map'), duel, m, { me: tr('me'), enemy: tr('enemy'), whale: tr('whale'), cargo: tr('cargo'), captions }, {
     still: STILL,
     onCaption: (t) => { $('caption').textContent = t; },
     onPeak: () => { $('caption').textContent = line; sound.play('ready'); },
@@ -216,19 +258,22 @@ function finishDuel() {
   leave();
   const d = duel, m = Math.round(d.closest);
   const sec = new Intl.NumberFormat(`${lang()}-u-nu-latn`, { style: 'unit', unit: 'second', unitDisplay: 'short', maximumFractionDigits: 0 }).format(d.quiet);
-  const past = store.get('sonar.duel', []);
-  const entry = { at: Date.now(), end: d.over, sec: Math.round(d.time), quiet: Math.round(d.quiet), closest: m, shots: d.shots, pings: d.pings };
-  const got = score(entry), best = Math.max(store.get('sonar.best', 0), ...past.map(score));
+  const past = store.get('sonar.duel', []), kind = busy ? 'busy' : 'duel', bestKey = busy ? 'sonar.best.busy' : 'sonar.best';
+  const entry = { at: Date.now(), kind, whales: d.angered, end: d.over, sec: Math.round(d.time), quiet: Math.round(d.quiet), closest: m, shots: d.shots, pings: d.pings };
+  const got = score(entry), best = Math.max(store.get(bestKey, 0), ...past.filter((e) => (e.kind ?? 'duel') === kind).map(score));
   store.set('sonar.duel', [entry, ...past].slice(0, 50));
-  store.set('sonar.best', Math.max(best, got));
+  store.set(bestKey, Math.max(best, got));
   $('r-score').querySelector('strong').textContent = got;
   $('r-score').querySelector('em').textContent = got > best ? tr('newBest') : `${tr('best')} ${best}`;
-  shareLine = tr('dshare', { c: `${m} m`, q: sec });
-  $('r-how').textContent = tr({ hit: 'hit', caught: 'lose', empty: 'empty' }[d.over]);
+  shareLine = tr('dshare', { c: `${m} m`, q: sec }) + (busy ? `\n${tr('whales')}: ${d.angered}` : '');
+  $('r-whale-row').hidden = !busy;
+  $('r-whales').textContent = d.angered;
+  $('r-how').textContent = tr(ENDS[d.over]);
   $('r-close').textContent = `${m} m`;
   $('r-quiet').textContent = sec;
   $('r-shots').textContent = d.shots;
   $('r-pings').textContent = d.pings;
+  lastRun = 'duel';
   showReplay();
 }
 function leaveReplay() {
@@ -239,7 +284,91 @@ function leaveReplay() {
   say(`${$('r-how').textContent}. ${tr('score')} ${$('r-score').querySelector('strong').textContent}. ${tr('close')} ${$('r-close').textContent}. ${tr('quiet')} ${$('r-quiet').textContent}`);
 }
 
-// ----- 練習 -----
+// ----- 耳ならし -----
+const KINDS = ['enemy', 'whale', 'cargo'];
+const kindVoice = { enemy: 'enemy', whale: 'whale0', cargo: 'cargo' };
+let quiz = null, playingKind = '';
+function drawKinds() {
+  $('kinds').replaceChildren(...KINDS.map((k) => {
+    const b = document.createElement('button');
+    b.textContent = tr(k);
+    b.dataset.kind = k;
+    b.addEventListener('click', () => (quiz ? answer(k) : listen(k)));
+    return b;
+  }));
+}
+const kindButton = (k) => document.querySelector(`#kinds [data-kind=${k}]`);
+function openEar() {
+  quiz = null;
+  playingKind = '';
+  drawKinds();
+  $('ear-menu').hidden = false;
+  $('ear-text').textContent = tr('earNote');
+  sound.setSea(true);
+  show('ear');
+  if (speak.isOn()) say(`${tr('ear')}. ${tr('earNote')}`);
+}
+function listen(k) {
+  sound.resume();
+  speak.hush();
+  if (playingKind) { sound.voiceOff(kindVoice[playingKind], 0.3); kindButton(playingKind).classList.remove('on'); }
+  if (playingKind === k) { playingKind = ''; return; }
+  playingKind = k;
+  kindButton(k).classList.add('on');
+  sound.point(kindVoice[k], 0, true, sound.carry(100));
+  sound.voiceOn(kindVoice[k]);
+}
+function startQuiz() {
+  if (playingKind) listen(playingKind);
+  quiz = { log: [], now: '', open: false };
+  $('ear-menu').hidden = true;
+  ask();
+}
+function ask() {
+  const [a, b] = CFG.ear.dist;
+  quiz.now = KINDS[Math.floor(Math.random() * KINDS.length)];
+  quiz.open = true;
+  drawKinds();
+  $('ear-text').textContent = `${quiz.log.length + 1} / ${CFG.ear.rounds}  ${tr('q')}`;
+  if (speak.isOn()) say(`${quiz.log.length + 1}. ${tr('q')}`);
+  sound.point(kindVoice[quiz.now], (Math.random() * 2 - 1) * CFG.ear.spreadDeg, true, sound.carry(a + Math.random() * (b - a)));
+  sound.voiceOn(kindVoice[quiz.now]);
+}
+function answer(k) {
+  if (!quiz.open) return;
+  quiz.open = false;
+  const ok = k === quiz.now;
+  quiz.log.push({ is: quiz.now, said: k });
+  sound.allOff(0.5);
+  sound.play(ok ? 'right' : 'miss');
+  kindButton(quiz.now).classList.add('good');
+  if (!ok) kindButton(k).classList.add('bad');
+  const text = ok ? tr('correct') : tr('wrong', { x: tr(quiz.now) });
+  $('ear-text').textContent = text;
+  say(text);
+  timer = setTimeout(() => (quiz.log.length < CFG.ear.rounds ? ask() : finishQuiz()), CFG.ear.nextSec * 1000);
+}
+function closeEar() {
+  clearTimeout(timer);
+  quiz = null;
+  playingKind = '';
+  sound.allOff(0.3);
+  sound.setSea(false);
+}
+function finishQuiz() {
+  const log = quiz.log, n = log.filter((q) => q.is === q.said).length;
+  closeEar();
+  store.set('sonar.ear', [{ at: Date.now(), log }, ...store.get('sonar.ear', [])].slice(0, 50));
+  $('r-hits').innerHTML = `${n}<small> / ${log.length}</small>`;
+  $('r-list').innerHTML = log.map((q, i) => `<li class="${q.is === q.said ? 'ok' : ''}"><small>${i + 1}</small>${q.is === q.said ? '○' : '×'}</li>`).join('');
+  $('r-past').hidden = $('r-avg-row').hidden = true;
+  shareLine = tr('qshare', { h: n, r: log.length });
+  lastRun = 'quiz';
+  showResult(false);
+  say(`${tr('hits')} ${n} / ${log.length}`);
+}
+
+// ----- 方向当て -----
 function round() {
   clearTimeout(timer);
   const away = CFG.minStartDeg + Math.random() * (180 - CFG.minStartDeg);
@@ -253,14 +382,14 @@ function round() {
   drawAmmo();
   $('count').textContent = `${log.length + 1} / ${CFG.rounds}`;
   sound.play('ready');
-  sound.enemyPoint(enemyAt - heading, true);
-  sound.enemyOn();
+  sound.point('enemy', enemyAt - heading, true);
+  sound.voiceOn('enemy');
 }
 function fire() {
   const now = performance.now();
   if (phase !== 'listen' || now - startedAt < CFG.fireGuardSec * 1000) return;
   if (mode === 'duel') {
-    if (duel.fire(heading)) { sound.play('launch'); drawAmmo(); }
+    if (duel.fire(heading)) { sound.play('launch'); drawAmmo(); if (speak.isOn()) say(tr('torpLeft', { n: CFG.duel.torpedoes - duel.shots })); }
     return;
   }
   phase = 'torpedo';
@@ -275,7 +404,7 @@ function judge() {
   const hit = Math.abs(err) <= CFG.hitDeg;
   log.push({ err, hit, sec: Math.round((shotTime - startedAt) / 100) / 10 });
   phase = 'verdict';
-  sound.enemyOff();
+  sound.allOff();
   sound.play(hit ? 'hit' : 'miss');
   if (hit) surface('hit');
   const head = tr(hit ? 'hit' : 'miss');
@@ -301,7 +430,8 @@ function leave() {
   releaseAll();
   sound.setSelf(0);
   sound.stopFx();
-  sound.enemyOff();
+  sound.allOff();
+  sound.setShrimp(false);
   sound.setSea(false);
   lock?.release().catch(() => {});
   lock = null;
@@ -309,7 +439,7 @@ function leave() {
 }
 
 // ---------- 結果 ----------
-let shareLine = '';
+let shareLine = '', lastRun = 'duel';
 function showResult(isDuel) {
   $('r-how').hidden = $('r-duel').hidden = $('r-score').hidden = $('watch').hidden = !isDuel;
   $('r-aim').hidden = $('r-list').hidden = isDuel;
@@ -340,6 +470,8 @@ function finish() {
     }
     return li;
   }));
+  $('r-avg-row').hidden = false;
+  lastRun = 'practice';
   shareLine = tr('shareText', summary);
   showResult(false);
   say(`${tr('hits')} ${summary.h} / ${summary.r}. ${tr('avg')} ${summary.a}°`);
@@ -398,6 +530,7 @@ function lift(e, done) {
   const f = fingers.get(e.pointerId);
   if (!f) return;
   fingers.delete(e.pointerId);
+  liftedAt = performance.now();
   clearTimeout(f.hold);
   if (f.at === 'fwd') { thrustOn = false; $('fwd').classList.remove('on'); }
   if (!done || f.moved) return;
@@ -410,8 +543,16 @@ addEventListener('pointercancel', (e) => lift(e, false));
 $('play').addEventListener('contextmenu', (e) => e.preventDefault());
 $('play').addEventListener('mousedown', (e) => e.preventDefault()); // 押したボタンに Space が効かないように
 // キーボードや読み上げ機能からの操作（指の操作は上で済んでいる）
-$('fire').addEventListener('click', (e) => { if (e.detail === 0) fire(); });
-$('fwd').addEventListener('click', (e) => { if (e.detail === 0) $('fwd').classList.toggle('on', thrustOn = !thrustOn); });
+// 読み上げ機能の「押す」は、端末によって指の動きを伴わないので、直前に指を離したかで見分ける
+let liftedAt = -1e9;
+const byAid = () => performance.now() - liftedAt > 700;
+$('fire').addEventListener('click', () => { if (byAid()) fire(); });
+for (const b of document.querySelectorAll('[data-aid]')) b.addEventListener('click', () => {
+  if (phase !== 'listen') return;
+  if (b.dataset.aid === 'ping') firePing();
+  else heading += b.dataset.aid === 'left' ? -AID_DEG : AID_DEG;
+});
+$('fwd').addEventListener('click', () => { if (byAid()) $('fwd').classList.toggle('on', thrustOn = !thrustOn); });
 
 addEventListener('keydown', (e) => {
   if (screen !== 'play') return;
@@ -490,6 +631,16 @@ function drawDuel(len, now) {
       g.fillStyle = `rgba(190,235,255,${a})`;
       g.beginPath(); g.ellipse(0, 0, 4.5, 14, 0, 0, 7); g.fill();
       g.restore();
+      for (const c of reveal.others) {
+        g.save();
+        g.translate(...px(c)); g.rotate((c.h * Math.PI) / 180);
+        g.fillStyle = `rgba(110,170,205,${a})`;
+        g.beginPath();
+        if (c.kind === 'whale') { g.ellipse(0, -2, 5.5, 11, 0, 0, 7); g.moveTo(0, 7); g.lineTo(6, 15); g.lineTo(-6, 15); } // 尾びれ
+        else { g.moveTo(0, -20); g.lineTo(6, -13); g.lineTo(6, 18); g.lineTo(-6, 18); g.lineTo(-6, -13); }
+        g.fill();
+        g.restore();
+      }
       g.strokeStyle = `rgba(159,232,255,${a * 0.6})`;
       g.beginPath(); g.arc(0, 0, len * Math.min(1, p * 2.5), 0, 7); g.stroke();
     }
@@ -510,7 +661,7 @@ function frame(now) {
   if (mode === 'duel' && phase === 'listen') runDuel(dt, now);
   if (mode === 'duel' && phase === 'verdict') return;
   const rel = sound.wrap(enemyAt - heading);
-  if (mode === 'practice' && phase !== 'verdict' && !(Math.abs(rel - lastPoint) < 0.1)) { sound.enemyPoint(rel); lastPoint = rel; }
+  if (mode === 'practice' && phase !== 'verdict' && !(Math.abs(rel - lastPoint) < 0.1)) { sound.point('enemy', rel); lastPoint = rel; }
   if (phase === 'verdict' && log.at(-1).hit) return; // 明るい海面が覆うので描かない
 
   const len = Math.min(W * 0.4, H * 0.27);
@@ -518,10 +669,12 @@ function frame(now) {
   g.fillStyle = '#000306';
   g.fillRect(0, 0, W, H);
   g.save();
-  g.translate(W / 2, H * 0.42);
+  const jolt = daze ? 16 * Math.exp(-(now - daze.at) / 420) : 0;
+  g.translate(W / 2 + jolt * Math.sin(now * 0.07), H * 0.42 + jolt * Math.sin(now * 0.09));
   g.strokeStyle = '#0c1d25'; g.lineWidth = 1;
   g.beginPath(); g.arc(0, 0, len, 0, 7); g.stroke();
   if (mode === 'duel') drawDuel(len, now);
+  if (mode === 'duel' && daze) return g.restore(); // 体当たりの直後は、自分の向きが見えない
   ray(deg, len, '#3f7f93', 1.2);
 
   if (phase === 'listen') {
@@ -558,15 +711,30 @@ for (const [code, l] of Object.entries(LANGS)) $('lang').add(new Option(l.name, 
 applyLang(detect());
 $('lang').addEventListener('change', (e) => applyLang(e.target.value, true));
 $('start').addEventListener('click', () => onStart('duel'));
-$('practice').addEventListener('click', () => onStart('practice'));
-$('how-open').addEventListener('click', () => show('how'));
-for (const b of document.querySelectorAll('[data-go]')) b.addEventListener('click', () => show(b.dataset.go));
-$('heard').addEventListener('click', begin);
+$('busy').addEventListener('click', () => onStart('busy'));
+$('ear-open').addEventListener('click', () => onStart('ear'));
+$('quiz').addEventListener('click', startQuiz);
+$('practice').addEventListener('click', () => { closeEar(); mode = 'practice'; begin(); });
+$('ear-back').addEventListener('click', () => { const back = quiz; closeEar(); back ? openEar() : show('title'); });
+speak.setup($('live'), store.get('sonar.voice', false));
+$('voice-row').hidden = !speak.canSpeak;
+$('voice').checked = speak.isOn();
+$('voice').addEventListener('change', (e) => {
+  store.set('sonar.voice', e.target.checked);
+  speak.setOn(e.target.checked);
+  if (e.target.checked) say(`${tr('voice')}. ${tr('sit')}`);
+});
+$('how-open').addEventListener('click', () => {
+  show('how');
+  if (speak.isOn()) say([...document.querySelectorAll('#how h2, #how h3, #how li, #how > p:not([hidden])')].map((el) => el.textContent).join(' '));
+});
+for (const b of document.querySelectorAll('[data-go]')) b.addEventListener('click', () => { speak.hush(); show(b.dataset.go); });
+$('heard').addEventListener('click', enter);
 $('replay').addEventListener('click', () => { sound.resume(); testSound(); });
 $('turn').addEventListener('change', (e) => { useTurn = e.target.checked; store.set('sonar.turn', useTurn); });
-$('quit').addEventListener('click', () => { leave(); show('title'); });
+$('quit').addEventListener('click', () => { speak.hush(); leave(); show('title'); });
 $('next').addEventListener('click', next);
-$('again').addEventListener('click', () => { sound.resume(); begin(); });
+$('again').addEventListener('click', () => { sound.resume(); if (lastRun === 'quiz') { openEar(); startQuiz(); } else begin(); });
 $('share').addEventListener('click', share);
 $('to-result').addEventListener('click', leaveReplay);
 $('watch').addEventListener('click', () => { sound.resume(); showReplay(); });
@@ -574,7 +742,7 @@ document.addEventListener('visibilitychange', () => {
   if (document.hidden) { releaseAll(); return sound.suspend(); }
   turn.reset();
   if (screen === 'play') { sound.resume(); keepAwake(); }
-  if (screen === 'replay-view') sound.resume();
+  if (screen === 'replay-view' || screen === 'ear') sound.resume();
 });
 
 // 音と、浮上の場面の描画を、出撃の前に用意する

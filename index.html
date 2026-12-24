@@ -20,6 +20,7 @@
 <link rel="modulepreload" href="js/duel.js">
 <link rel="modulepreload" href="js/replay.js">
 <link rel="modulepreload" href="js/scene.js">
+<link rel="modulepreload" href="js/speak.js">
 <link rel="modulepreload" href="js/turn.js">
 <link rel="modulepreload" href="js/i18n.js">
 </head>
@@ -33,7 +34,8 @@
   <h1><span data-t="t">無音潜航</span><small data-t="t2"></small></h1>
   <div class="stack">
     <button id="start" class="primary" disabled></button>
-    <button id="practice" data-t="practice" disabled></button>
+    <button id="busy" data-t="busy" disabled></button>
+    <button id="ear-open" data-t="ear" disabled></button>
     <button id="how-open" data-t="how">遊び方</button>
     <select id="lang" data-label="lang"></select>
   </div>
@@ -56,7 +58,12 @@
     <li data-t="d5"></li>
   </ol>
   <p id="pc-keys" class="note" hidden></p>
-  <h3 data-t="practice"></h3>
+  <h3 data-t="busy"></h3>
+  <ol>
+    <li data-t="b1"></li>
+    <li data-t="b2"></li>
+  </ol>
+  <h3 data-t="ear"></h3>
   <p data-t="h5"></p>
   <p data-t="sit"></p>
   <div class="stack"><button class="primary" data-go="title" data-t="back"></button></div>
@@ -70,12 +77,24 @@
   </div>
   <p data-t="no"></p>
   <label id="turn-row" hidden><input type="checkbox" id="turn"><span data-t="turn"></span></label>
+  <label id="voice-row"><input type="checkbox" id="voice"><span data-t="voice"></span></label>
   <p id="denied" class="note" data-t="denied" hidden></p>
   <p class="note" data-t="sit"></p>
   <div class="stack">
     <button id="heard" class="primary" data-t="heard"></button>
     <button id="replay" data-t="replay"></button>
   </div>
+</main>
+
+<main id="ear" class="screen" hidden>
+  <h2 data-t="ear" tabindex="-1"></h2>
+  <p id="ear-text" aria-live="off"></p>
+  <div id="kinds" class="stack"></div>
+  <div id="ear-menu" class="stack">
+    <button id="quiz" class="primary" data-t="quiz"></button>
+    <button id="practice" data-t="aim"></button>
+  </div>
+  <button id="ear-back" data-t="back"></button>
 </main>
 
 <main id="play" hidden dir="ltr">
@@ -86,6 +105,9 @@
   <div id="verdict" hidden>
     <strong></strong><span></span>
     <button id="next" data-t="next"></button>
+  </div>
+  <div id="aids">
+    <button data-aid="left"></button><button data-aid="right"></button><button data-aid="ping" data-t="ping"></button>
   </div>
   <button id="fwd"><span data-t="fwd"></span></button>
   <button id="fire"><span><b></b><i></i></span></button>
@@ -106,10 +128,11 @@
     <div><dt data-t="quiet"></dt><dd id="r-quiet" dir="ltr"></dd></div>
     <div><dt data-t="shots"></dt><dd id="r-shots" dir="ltr"></dd></div>
     <div><dt data-t="pings"></dt><dd id="r-pings" dir="ltr"></dd></div>
+    <div id="r-whale-row"><dt data-t="whales"></dt><dd id="r-whales" dir="ltr"></dd></div>
   </dl>
   <dl id="r-aim">
     <div><dt data-t="hits"></dt><dd id="r-hits" dir="ltr"></dd></div>
-    <div><dt data-t="avg"></dt><dd id="r-avg" dir="ltr"></dd></div>
+    <div id="r-avg-row"><dt data-t="avg"></dt><dd id="r-avg" dir="ltr"></dd></div>
   </dl>
   <ol id="r-list" dir="ltr"></ol>
   <section id="r-past"><h3 data-t="past"></h3><ul></ul></section>

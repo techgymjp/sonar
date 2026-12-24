@@ -69,6 +69,15 @@ input { width: 24px; height: 24px; flex: none; accent-color: var(--light); }
 .hit #verdict { color: #fff; text-shadow: 0 1px 6px #02222ecc; }
 .hit #quit, .hit #count { color: #0d3a4e; }
 
+#kinds button { display: flex; align-items: center; justify-content: center; gap: 10px; }
+#kinds button.on { border-color: var(--light); color: var(--light); }
+#kinds button.good { background: var(--light); color: #04222d; }
+#kinds button.bad { border-color: var(--warm); color: var(--warm); }
+#ear-text { min-height: 1.7em; }
+#ear-back { border-color: transparent; color: var(--dim); }
+/* 読み上げ機能やキーボードのための操作。選ばれたときだけ見える */
+#aids button { position: absolute; top: 70px; left: 50%; width: 160px; margin-left: -80px; opacity: 0; pointer-events: none; }
+#aids button:focus-visible { opacity: 1; }
 #replay-view { position: fixed; inset: 0; background: #8fd0d6; color: #12303b; }
 #map { position: absolute; inset: 0; width: 100%; height: 100%; }
 #caption { position: absolute; inset: calc(26px + env(safe-area-inset-top)) 20px auto; text-align: center; font-size: 21px; font-weight: 600; line-height: 1.4; text-wrap: balance; }

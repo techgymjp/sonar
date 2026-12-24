@@ -58,6 +58,21 @@ function tone(sec, fn) {
 
 const smoothUp = (x) => { const t = clamp(x, 0, 1); return t * t * (3 - 2 * t); };
 const LOOP = 8; // 秒。敵の音の周期はこの長さで割り切れるようにする
+// 声を並べる：[始まり, 長さ, 始めの高さ, 終わりの高さ]
+function songs(sec, calls, harmonics, depth, vib) {
+  const a = new Float32Array(sec * SR);
+  for (const [from, long, f0, f1] of calls) {
+    let ph = 0;
+    for (let i = 0, n = Math.round(long * SR), at = Math.round(from * SR); i < n && at + i < a.length; i++) {
+      const p = i / n, bend = p * p * (3 - 2 * p), hz = (f0 + (f1 - f0) * bend) * (1 + depth * Math.sin(TAU * vib * p * long));
+      ph += (TAU * hz) / SR;
+      let v = 0;
+      harmonics.forEach((g, k) => { v += g * Math.sin(ph * (k + 1)); });
+      a[at + i] += v * Math.sin(Math.PI * p) ** 0.8;
+    }
+  }
+  return a;
+}
 const RECIPES = {
   sea: () => [0, 1].map(() => loopNoise(10, (a) => lowpass(lowpass(highpass(a, 40), 260), 500))),
   engine: () => {
@@ -84,6 +99,43 @@ const RECIPES = {
     }
     return [normalize(a)];
   },
+  // クジラの歌：ゆっくり上下する長い声。間に静けさがある
+  whaleLow: () => {
+    const calls = [[0.3, 2.6, 170, 300], [3.6, 2.1, 310, 190], [6.6, 3.2, 210, 420], [11, 2.4, 380, 230]];
+    return [normalize(songs(16, calls, [1, 0.5, 0.28, 0.12], 0.012, 4.5))];
+  },
+  whaleHigh: () => {
+    const calls = [[2.2, 0.9, 520, 980], [5.4, 0.7, 900, 620], [9.4, 1.1, 640, 1350], [13.2, 0.5, 1100, 1500], [13.9, 0.5, 1100, 1500], [14.6, 0.6, 1500, 800]];
+    return [normalize(songs(16, calls, [1, 0.35, 0.12], 0.02, 6))];
+  },
+  // 貨物船：重くゆっくりした「ドッ、ドッ」と、鈍いうなり
+  cargoLow: () => {
+    const a = loopNoise(LOOP, (x) => lowpass(lowpass(x, 330), 330));
+    for (let i = 0; i < a.length; i++) {
+      const t = i / SR, p = (t * 2) % 1, thump = Math.min(1, p / 0.05) * Math.exp(-p * 6) * Math.min(1, (1 - p) / 0.05);
+      a[i] = a[i] * (0.3 + thump) + thump * (Math.sin(TAU * 74 * t) + 0.6 * Math.sin(TAU * 148 * t) + 0.45 * Math.sin(TAU * 222 * t)) + 0.16 * Math.sin(TAU * 98 * t) + 0.12 * Math.sin(TAU * 196.5 * t);
+    }
+    return [normalize(a)];
+  },
+  cargoHigh: () => {
+    const a = loopNoise(LOOP, (x) => lowpass(lowpass(highpass(x, 260), 1300), 1300));
+    for (let i = 0; i < a.length; i++) a[i] *= 0.12 + 0.88 * Math.pow(0.5 + 0.5 * Math.cos(TAU * (i / SR) * 1), 3);
+    return [normalize(a)];
+  },
+  shrimp: () => {
+    const a = new Float32Array(6 * SR);
+    for (let k = 0; k < 150; k++) {
+      const at = Math.floor((rnd() * 0.5 + 0.5) * (a.length - 400)), g = 0.2 + 0.8 * Math.abs(rnd()) ** 3;
+      for (let i = 0; i < 260; i++) a[at + i] += g * rnd() * Math.exp(-i / 45) * Math.min(1, i / 6);
+    }
+    return [normalize(highpass(a, 1800))];
+  },
+  ram: () => {
+    const n = lowpass(lowpass(noise(2.6 * SR), 300), 300);
+    return [normalize(tone(2.6, (t) => smoothUp(t / 0.06) * (4 * n[Math.floor(t * SR)] * Math.exp(-t * 2.5) + 0.6 * Math.exp(-t * 3) * Math.sin(TAU * 80 * t))
+      + 0.45 * smoothUp((t - 0.25) / 0.3) * Math.exp(-Math.max(0, t - 0.9) * 2.2) * Math.sin(TAU * (260 * t - 34 * t * t) + 2 * Math.sin(TAU * 21 * t))))];
+  },
+  right: () => [normalize(tone(0.7, (t) => [523, 784].reduce((v, hz, k) => { const u = t - k * 0.12; return u > 0 ? v + Math.min(1, u / 0.02) * Math.exp(-u * 7) * Math.sin(TAU * hz * u) : v; }, 0)))],
   launch: () => {
     const n = lowpass(lowpass(highpass(noise(2.2 * SR), 200), 1400), 1400);
     return [normalize(tone(2.2, (t) => n[Math.floor(t * SR)] * Math.min(1, t / 0.15) * Math.exp(-t * 1.7)))];
@@ -184,8 +236,14 @@ export function carry(dist, selfNoise = 0) {
 const HERE = { engine: 1, screw: 1, cut: 1 };
 
 /** 敵1隻ぶんの音のつなぎ。確認用のオフライン計算でも同じものを使う。 */
-export function createEnemy(ctx, out) {
-  const e = CFG.enemy;
+export const VOICES = {
+  enemy: () => ({ low: 'engine', high: 'screw', e: { ...CFG.enemy, low: CFG.enemy.engine, high: CFG.enemy.screw } }),
+  whale0: () => ({ low: 'whaleLow', high: 'whaleHigh', e: CFG.whale }),
+  whale1: () => ({ low: 'whaleLow', high: 'whaleHigh', e: CFG.whale, rate: 0.84, skip: 7 }), // 2頭目は少し低い声
+  cargo: () => ({ low: 'cargoLow', high: 'cargoHigh', e: CFG.cargo }),
+};
+export function createVoice(ctx, out, name = 'enemy', ready = null) {
+  const { low, high, e, rate = 1, skip = 0 } = VOICES[name]();
   const node = (type, props = {}) => {
     const n = ctx[`create${type}`]();
     for (const [k, v] of Object.entries(props)) n[k].value = v;
@@ -203,12 +261,13 @@ export function createEnemy(ctx, out) {
     return { delay, cut, gain };
   });
   merge.connect(out);
-  for (const [name, to] of [['engine', engine], ['screw', screw]]) {
+  for (const [buf, to] of [[low, engine], [high, screw]]) {
     const src = ctx.createBufferSource();
-    src.buffer = toBuffer(ctx, raw[name]);
+    src.buffer = ready?.[buf] ?? toBuffer(ctx, raw[buf]);
     src.loop = true;
+    src.playbackRate.value = rate;
     src.connect(to);
-    src.start();
+    src.start(0, skip);
   }
   const set = (param, v, now) => {
     if (now) param.setValueAtTime(v, ctx.currentTime);
@@ -217,8 +276,8 @@ export function createEnemy(ctx, out) {
   return {
     point(rel, now = false, far = HERE) {
       const h = hearing(rel);
-      set(engine.gain, e.engine * h.engine * far.engine, now);
-      set(screw.gain, e.screw * h.screw * far.screw, now);
+      set(engine.gain, e.low * h.engine * far.engine, now);
+      set(screw.gain, e.high * h.screw * far.screw, now);
       set(muffle.frequency, Math.max(300, h.cut * far.cut), now);
       [h.left, h.right].forEach((ear, i) => {
         set(ears[i].delay.delayTime, ear.delay, now);
@@ -234,8 +293,15 @@ export function createEnemy(ctx, out) {
 }
 
 // ---------- 再生 ----------
-let ctx = null, master, sea, self, enemy, buffers;
+let ctx = null, master, sea, self, shrimp, voices, buffers;
 
+/** いくつも重なったときに、大きな音にならないよう頭を抑える。ふだんの音量は変えない。 */
+export function safeOut(ctx, from) {
+  const c = ctx.createDynamicsCompressor(), g = ctx.createGain();
+  c.threshold.value = -6; c.knee.value = 0; c.ratio.value = 20; c.attack.value = 0.002; c.release.value = 0.2;
+  g.gain.value = db(-0.6 * 5.7); // 部品が自動で持ち上げるぶんを戻す
+  from.connect(c); c.connect(g); g.connect(ctx.destination);
+}
 /** 最初のタップの中で呼ぶ（iPhone はここでしか音を始められない）。 */
 export function start() {
   if (ctx) return resume();
@@ -244,16 +310,16 @@ export function start() {
   ctx = new (window.AudioContext || window.webkitAudioContext)({ latencyHint: 'interactive' });
   master = ctx.createGain();
   master.gain.value = CFG.master;
-  master.connect(ctx.destination);
+  safeOut(ctx, master);
   buffers = Object.fromEntries(Object.entries(raw).map(([k, v]) => [k, toBuffer(ctx, v)]));
-  [sea, self] = ['sea', 'self'].map((name) => {
+  [sea, self, shrimp] = ['sea', 'self', 'shrimp'].map((name) => {
     const s = ctx.createBufferSource(), g = ctx.createGain();
     s.buffer = buffers[name]; s.loop = true;
     g.gain.value = 0;
     s.connect(g); g.connect(master); s.start();
     return g;
   });
-  enemy = createEnemy(ctx, master);
+  voices = Object.fromEntries(Object.keys(VOICES).map((k) => [k, createVoice(ctx, master, k, buffers)]));
   resume();
 }
 export function resume() {
@@ -264,9 +330,11 @@ export function suspend() {
 }
 export function setSea(on) { sea?.gain.setTargetAtTime(on ? CFG.ambience : 0, ctx.currentTime, 0.6); }
 export function setSelf(noise) { self?.gain.setTargetAtTime(CFG.selfNoise * noise, ctx.currentTime, 0.08); }
-export const enemyPoint = (rel, now, far) => enemy?.point(rel, now, far);
-export const enemyOn = () => enemy?.fade(true, CFG.enemy.fadeIn);
-export const enemyOff = (sec = 0.6) => enemy?.fade(false, sec);
+export function setShrimp(on) { shrimp?.gain.setTargetAtTime(on ? CFG.shrimp : 0, ctx.currentTime, 0.8); }
+export const point = (name, rel, now, far) => voices?.[name].point(rel, now, far);
+export const voiceOn = (name) => voices?.[name].fade(true, VOICES[name]().e.fadeIn);
+export const voiceOff = (name, sec = 0.6) => voices?.[name].fade(false, sec);
+export const allOff = (sec) => { for (const k in VOICES) voiceOff(k, sec); };
 
 let playing = new Set();
 export function play(name, pan = 0, delay = 0) {

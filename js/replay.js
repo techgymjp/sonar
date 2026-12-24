@@ -10,7 +10,7 @@ function at(track, t) {
   const a = track[i], b = track[i + 1] ?? a;
   const p = b === a ? 0 : (t - a.t) / (b.t - a.t);
   const mix = (k) => a[k] + (b[k] - a[k]) * p;
-  return { i, mx: mix('mx'), my: mix('my'), fx: mix('fx'), fy: mix('fy'), mh: mix('mh'), fh: mix('fh') };
+  return { i, mx: mix('mx'), my: mix('my'), fx: mix('fx'), fy: mix('fy'), mh: mix('mh'), fh: mix('fh'), o: (a.o ?? []).map((q, k) => q.map((v, n) => (Math.hypot(b.o[k][0] - q[0], b.o[k][1] - q[1]) > 60 ? v : v + (b.o[k][n] - v) * p))) };
 }
 
 /**
@@ -76,6 +76,22 @@ export function playReplay(canvas, duel, moment, text, { onCaption, onPeak, onDo
     g.strokeText(s, x, y);
     g.fillStyle = color; g.fillText(s, x, y);
   }
+  // クジラと貨物船。クジラは尾びれ、貨物船は四角い積み荷で見分ける
+  function other(kind, [x, y, h]) {
+    g.save();
+    g.translate(X(x), Y(y)); g.rotate(h * RAD);
+    if (kind === 'whale') {
+      g.fillStyle = '#46627a';
+      g.beginPath(); g.moveTo(0, -15); g.bezierCurveTo(8, -11, 7, 3, 1.5, 12); g.lineTo(8, 18); g.lineTo(0, 15.5); g.lineTo(-8, 18); g.lineTo(-1.5, 12); g.bezierCurveTo(-7, 3, -8, -11, 0, -15); g.fill();
+    } else {
+      g.fillStyle = '#5b5f63';
+      g.beginPath(); g.moveTo(0, -27); g.lineTo(7, -18); g.lineTo(7, 24); g.lineTo(-7, 24); g.lineTo(-7, -18); g.fill();
+      ['#d08a3e', '#e8e2d2', '#4f8f8b'].forEach((c, k) => { g.fillStyle = c; g.fillRect(-5, -15 + k * 10, 10, 8); });
+      g.fillStyle = '#fff'; g.fillRect(-5, 16, 10, 5);
+    }
+    g.restore();
+    word(text[kind], X(x), Y(y) + 36, '#3a4d58', 13);
+  }
   const ME = '#0b4a6b', FOE = '#c2452d';
 
   function draw(t, done) {
@@ -108,6 +124,7 @@ export function playReplay(canvas, duel, moment, text, { onCaption, onPeak, onDo
       g.fillStyle = beam;
       g.beginPath(); g.moveTo(X(now.mx), Y(now.my)); g.arc(X(now.mx), Y(now.my), r, a - 0.3, a + 0.3); g.fill();
     }
+    now.o.forEach((q, k) => other(duel.others[k].kind, q));
     boat(now.mx, now.my, now.mh, ME);
     boat(now.fx, now.fy, now.fh, FOE);
     // 山場：2隻を結ぶ線と距離
