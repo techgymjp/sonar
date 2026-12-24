@@ -1,0 +1,120 @@
+// 一騎打ちの中身。画面や音には触らない（模擬戦で難しさを測れるようにするため）。
+// 位置はメートル、方向は北が0度で右回り。数値は config.js の duel にある。
+import { CFG } from './config.js';
+
+const RAD = Math.PI / 180;
+const wrap = (d) => ((((d + 180) % 360) + 360) % 360) - 180;
+const move = (o, deg, len) => { o.x += Math.sin(deg * RAD) * len; o.y += Math.cos(deg * RAD) * len; };
+const gap = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
+export const bearing = (from, to) => Math.atan2(to.x - from.x, to.y - from.y) / RAD;
+
+/** on(出来事, 値) で、ピンや発見を画面側に知らせる。 */
+export function createDuel(on = () => {}, rand = Math.random) {
+  const C = CFG.duel;
+  const between = ([a, b]) => a + rand() * (b - a);
+  const me = { x: 0, y: 0, v: 0 };
+  const foe = { x: 0, y: 0, h: 0 };
+  move(foe, rand() * 360, between(C.startDist));
+  const s = {
+    me, foe, torpedo: null, reload: 0,
+    time: 0, noise: 0, dist: gap(me, foe), closest: gap(me, foe), quiet: 0,
+    shots: 0, pings: 0, alert: 0, lock: 0, hunted: false, over: null,
+  };
+  let known = null, goal = null, nextPing = 0;
+
+  // 見回り中の行き先：自艦の近くを通り過ぎる。時間がたつほど近くを通る
+  const patrol = () => {
+    const near = C.passNear[0] + (C.passNear[1] - C.passNear[0]) * Math.min(1, s.time / C.passNearSec);
+    goal = { x: me.x, y: me.y };
+    move(goal, rand() * 360, near * (0.7 + 0.6 * rand()));
+  };
+  const noticed = (amount) => {
+    known = { x: me.x, y: me.y };
+    s.alert = Math.min(1, s.alert + amount);
+    if (s.alert >= 1 && !s.hunted) {
+      s.hunted = true;
+      s.lock = 0;
+      nextPing = C.foePingFirst;
+      on('found');
+    }
+  };
+  const end = (how) => { s.over = how; on('end', how); };
+  patrol();
+  foe.h = bearing(foe, goal);
+
+  s.fire = (heading) => {
+    if (s.over || s.torpedo || s.reload > 0 || s.shots >= C.torpedoes) return false;
+    s.shots++;
+    const side = Math.sign(wrap(foe.h - heading)) || 1; // いまの進みに近い側へよける
+    s.torpedo = { x: me.x, y: me.y, h: heading, run: 0, wait: C.dodgeAfter[s.hunted ? 1 : 0], away: heading + 90 * side };
+    noticed(C.launchAlert);
+    return true;
+  };
+  s.ping = () => {
+    if (s.over || s.pings >= C.pings) return false;
+    s.pings++;
+    noticed(1);
+    return true;
+  };
+  s.step = (dt, heading, thrust) => {
+    if (s.over) return;
+    s.time += dt;
+    s.reload = Math.max(0, s.reload - dt);
+    // 自艦：押すと進み、離すと惰行する
+    me.v += (thrust ? (C.speed - me.v) / C.accelSec : -me.v / C.coastSec) * dt;
+    move(me, heading, me.v * dt);
+    s.noise = Math.pow(me.v / C.speed, C.noiseCurve);
+    if (s.noise < C.quietNoise) s.quiet += dt;
+
+    // 敵：ふだんは見回り、気づくと最後に知った場所へ向かう
+    if (s.hunted) {
+      if (gap(foe, known) < 15) { goal = { ...known }; move(goal, rand() * 360, C.searchAround); known = goal; }
+      goal = known;
+    } else if (gap(foe, goal) < 15) patrol();
+    const zigzag = s.hunted ? C.zigzagDeg * Math.sin(s.time * 0.9) : 0;
+    const dodging = s.torpedo && (s.torpedo.wait -= dt) <= 0;
+    const turn = wrap((dodging ? s.torpedo.away : bearing(foe, goal) + zigzag) - foe.h);
+    const most = (dodging ? C.dodgeTurn : C.foeTurn) * dt;
+    foe.h += Math.max(-most, Math.min(most, turn));
+    move(foe, foe.h, (dodging ? C.dodgeSpeed : s.hunted ? C.foeHuntSpeed : C.foeSpeed) * dt);
+    s.dist = gap(me, foe);
+    s.closest = Math.min(s.closest, s.dist);
+
+    // 気づかれ方：音が大きく、近いほど早い
+    const reach = s.noise * C.hearRange;
+    if (s.dist < C.touchRange) noticed(dt);
+    else if (s.dist < reach) noticed((0.15 + 0.5 * (1 - s.dist / reach)) * dt);
+    else s.alert = Math.max(0, s.alert - C.calmPerSec * dt);
+
+    if (s.hunted) {
+      s.lock = Math.max(0, s.lock - C.lockFade * dt);
+      if (s.dist < C.foePingRange) s.lock += C.lockPerNoise * s.noise * dt;
+      if (s.lock >= 1) return end('caught');
+      if ((nextPing -= dt) <= 0) {
+        nextPing = C.foePingSec[0] + (C.foePingSec[1] - C.foePingSec[0]) * Math.min(1, s.lock);
+        on('foePing');
+        if (s.dist < C.foePingRange) {
+          noticed(1);
+          s.lock += C.lockPerPing * (1.3 - 0.6 * (s.dist / C.foePingRange));
+        }
+      }
+      if (s.alert < C.escapeAlert) { s.hunted = false; s.lock = 0; patrol(); on('escaped'); }
+    }
+
+    // 魚雷：まっすぐ進む
+    const t = s.torpedo;
+    if (t) {
+      for (let left = C.torpedoSpeed * dt; left > 0; left -= 8) {
+        move(t, t.h, Math.min(8, left));
+        if (gap(t, foe) < C.hitRadius) return end('hit');
+      }
+      if ((t.run += C.torpedoSpeed * dt) > C.torpedoRange) {
+        s.torpedo = null;
+        s.reload = C.reloadSec;
+        on('missed');
+        if (s.shots >= C.torpedoes) end('empty');
+      }
+    }
+  };
+  return s;
+}

@@ -17,6 +17,7 @@
 <link rel="stylesheet" href="css/style.css">
 <link rel="modulepreload" href="js/config.js">
 <link rel="modulepreload" href="js/audio.js">
+<link rel="modulepreload" href="js/duel.js">
 <link rel="modulepreload" href="js/turn.js">
 <link rel="modulepreload" href="js/i18n.js">
 </head>
@@ -30,6 +31,7 @@
   <h1><span data-t="t">無音潜航</span><small data-t="t2"></small></h1>
   <div class="stack">
     <button id="start" class="primary" disabled></button>
+    <button id="practice" data-t="practice" disabled></button>
     <button id="how-open" data-t="how">遊び方</button>
     <select id="lang" data-label="lang"></select>
   </div>
@@ -42,8 +44,18 @@
     <li data-device="h2"></li>
     <li data-t="h3"></li>
     <li data-device="h4"></li>
-    <li data-t="h5"></li>
   </ol>
+  <h3 data-t="start"></h3>
+  <ol>
+    <li data-t="d1"></li>
+    <li data-t="d2"></li>
+    <li data-t="d3"></li>
+    <li data-t="d4"></li>
+    <li data-t="d5"></li>
+  </ol>
+  <p id="pc-keys" class="note" hidden></p>
+  <h3 data-t="practice"></h3>
+  <p data-t="h5"></p>
   <p data-t="sit"></p>
   <div class="stack"><button class="primary" data-go="title" data-t="back"></button></div>
 </main>
@@ -78,8 +90,8 @@
       <path d="M60 470q8-34 60-36h150q58 2 78 36-20 34-78 36H120q-52-2-60-36z" fill="#2b3a45"/>
       <path d="M178 436l8-50h54l6 50z" fill="#33454f"/>
       <path d="M222 386v-34h5v34z" fill="#22303a"/>
-      <path d="M196 386v-70" stroke="#d9e2e6" stroke-width="3"/>
-      <path d="M196 317q-14-7-27 0t-27 0v32q14 7 27 0t27 0z" fill="#fff"/>
+      <g class="flag"><path d="M196 386v-70" stroke="#d9e2e6" stroke-width="3"/>
+      <path d="M196 317q-14-7-27 0t-27 0v32q14 7 27 0t27 0z" fill="#fff"/></g>
     </g>
     <path d="M-400 466q25-9 50 0t50 0 50 0 50 0 50 0 50 0 50 0 50 0 50 0 50 0 50 0 50 0 50 0 50 0 50 0 50 0 50 0 50 0 50 0 50 0 50 0 50 0 50 0 50 0V800H-400z" fill="url(#sea)"/>
   </svg>
@@ -89,12 +101,20 @@
     <strong></strong><span></span>
     <button id="next" data-t="next"></button>
   </div>
-  <button id="fire"><span data-t="fire"></span></button>
+  <button id="fwd"><span data-t="fwd"></span></button>
+  <button id="fire"><span><b></b><i></i></span></button>
 </main>
 
 <main id="result" class="screen" hidden>
   <h2 data-t="result" tabindex="-1"></h2>
-  <dl>
+  <p id="r-how"></p>
+  <dl id="r-duel">
+    <div><dt data-t="close"></dt><dd id="r-close" dir="ltr"></dd></div>
+    <div><dt data-t="quiet"></dt><dd id="r-quiet" dir="ltr"></dd></div>
+    <div><dt data-t="shots"></dt><dd id="r-shots" dir="ltr"></dd></div>
+    <div><dt data-t="pings"></dt><dd id="r-pings" dir="ltr"></dd></div>
+  </dl>
+  <dl id="r-aim">
     <div><dt data-t="hits"></dt><dd id="r-hits" dir="ltr"></dd></div>
     <div><dt data-t="avg"></dt><dd id="r-avg" dir="ltr"></dd></div>
   </dl>

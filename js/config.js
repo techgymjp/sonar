@@ -43,14 +43,69 @@ export const CFG = {
     glide: 0.04,        // 音の変化のなめらかさ
   },
 
+  // ---- 距離による音の変わり方（出撃だけ） ----
+  range: {
+    near: 60, far: 450,  // この距離のあいだで変わる（メートル）
+    engineDb: 10,        // 遠いときに下がる量（機械音）
+    screwDb: 17,         // 同（スクリュー）。遠いと細かい音が消える
+    cut: 0.4,            // 遠いときのこもり方（1で変化なし）
+    selfMask: 0.94,      // 全速のとき、自分の音で敵の音がどれだけ消えるか（0〜1）
+  },
+
+  // ---- 出撃（一騎打ち） ----
+  duel: {
+    startDist: [320, 430], // 敵が現れる距離
+    torpedoes: 3,
+    pings: 3,
+    pingHoldSec: 0.5,      // 右下をこの時間押し続けるとピン
+    revealSec: 1.2,        // ピンで見える時間
+    // 自艦
+    speed: 22,             // 全速（メートル毎秒）
+    accelSec: 1.3,         // 速さが乗るまで
+    coastSec: 2.2,         // 離してから静かになるまで
+    noiseCurve: 1.5,       // 大きいほど、ゆっくりなら音が立ちにくい
+    quietNoise: 0.08,      // これより静かなら「静かに待った時間」に数える
+    // 敵の動き
+    foeSpeed: 7.5,
+    foeHuntSpeed: 13,
+    foeTurn: 25,           // 1秒に曲がれる角度
+    zigzagDeg: 30,         // 追ってくるときの蛇行
+    passNear: [170, 30],   // 見回りで自艦のどれくらい近くを通るか（始め、後）
+    passNearSec: 150,      // 後の値になるまでの時間
+    searchAround: 70,      // 見失った場所のまわりを探す広さ
+    // 気づかれ方
+    hearRange: 420,        // 全速の音が敵に届く距離
+    touchRange: 35,        // 静かでも気づかれる距離
+    launchAlert: 1,        // 魚雷の音で気づかれる度合い（1で必ず）
+    calmPerSec: 0.065,     // 静かなとき、敵が忘れていく速さ
+    escapeAlert: 0.3,      // ここまで下がると振り切れる
+    // 敵のピン
+    foePingFirst: 1.3,     // 気づいてから最初のピンまで
+    foePingSec: [4.2, 1.3],// ピンの間隔（始め、捕まる直前）
+    foePingRange: 180,     // ピンで見つかる距離
+    lockPerPing: 0.3,      // 見つかるたびに追い詰められる量（合計1で負け）
+    lockPerNoise: 0.4,     // 敵の近くを全速で進むと、1秒で追い詰められる量
+    lockFade: 0.03,        // 1秒ごとにゆるむ量
+    // 魚雷
+    torpedoSpeed: 75,
+    torpedoRange: 620,
+    reloadSec: 4,          // 次の魚雷を撃てるまで
+    dodgeAfter: [1.0, 0.3],// 撃たれてからよけ始めるまで（気づいていないとき、追っているとき）
+    dodgeSpeed: 26,        // よける速さ。遠くから撃つほど、よけきられる
+    dodgeTurn: 90,
+    hitRadius: 26,         // 敵のこの距離以内を通れば命中
+  },
+
   // ---- その他の音（大きな音を急に鳴らさない） ----
   master: 0.9,
   ambience: 0.1,        // 海の音
+  selfNoise: 0.42,      // 全速で進むときの、自分の水音
   fxCeiling: 0.4,       // 効果音はどれもこの音量を超えない
-  fx: { launch: 0.25, hit: 0.38, miss: 0.22, ready: 0.18, test: 0.32 },
+  fx: { launch: 0.25, hit: 0.38, miss: 0.22, ready: 0.18, test: 0.32, ping: 0.26, echo: 0.2, foePing: 0.36, creak: 0.1, drip: 0.07, breath: 0.09 },
 
   // ---- 画面 ----
   view: {
+    ringMeters: 480,    // 円の半径が何メートルにあたるか（出撃）
     fps: 30,            // 描く回数の上限（軽くするため）
     maxDpr: 1.5,        // 描く細かさの上限（軽くするため）
     waveShowsSignal: false, // true にすると、波形の大きさで正面が分かる。

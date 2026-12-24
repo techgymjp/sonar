@@ -1,6 +1,7 @@
 import { CFG } from './config.js';
 import * as sound from './audio.js';
 import * as turn from './turn.js';
+import { createDuel, bearing } from './duel.js';
 import { LANGS, detect, setLang, lang, tr, fullTitle } from './i18n.js';
 
 const $ = (id) => document.getElementById(id);
@@ -24,6 +25,8 @@ function applyLang(code, save) {
   setLang(code, save);
   for (const el of document.querySelectorAll('[data-device]')) el.textContent = tr(el.dataset.device + (TOUCH ? 't' : 'p'));
   $('lang').value = code;
+  $('pc-keys').hidden = TOUCH;
+  $('pc-keys').textContent = [['↑', 'fwd'], ['Space', 'fire'], ['P', 'ping'], ['Enter', 'line']].map(([k, t]) => `${k}: ${tr(t)}`).join(' / ');
   drawLoading();
 }
 
@@ -31,7 +34,7 @@ function applyLang(code, save) {
 let loaded = 0;
 function drawLoading() {
   $('start').textContent = loaded < 1 ? `${tr('loading')} ${Math.round(loaded * 100)}%` : tr('start');
-  $('start').disabled = loaded < 1;
+  $('start').disabled = $('practice').disabled = loaded < 1;
 }
 
 // ---------- 音の確認 ----------
@@ -53,7 +56,8 @@ function stopTest() {
   sound.stopFx();
   document.querySelectorAll('.speakers .on').forEach((l) => l.classList.remove('on'));
 }
-function onStart() {
+function onStart(kind) {
+  mode = kind;
   // 音の開始と向きの許可は、どちらもこのタップの中で求める
   sound.start();
   const asked = TOUCH && !turnOK ? turn.request(onTurn) : null;
@@ -69,11 +73,12 @@ function onStart() {
 }
 
 // ---------- 遊び ----------
-let phase = 'idle';      // idle → listen → torpedo → verdict
+let mode = 'duel';       // duel（出撃）か practice（練習）
+let phase = 'idle';      // idle → listen → （練習だけ torpedo）→ verdict
 let heading = 0;         // 聞いている方向（右回りが正）
 let enemyAt = 0, shotAt = 0, shotTime = 0, startedAt = 0;
 let log = [], timer = 0, turned = false, lock = null;
-const keys = { left: false, right: false };
+const keys = { left: false, right: false, up: false };
 
 function onTurn(deg) {
   if (!useTurn || screen !== 'play') return;
@@ -95,19 +100,114 @@ function begin() {
   resize();
   keepAwake();
   sound.setSea(true);
-  say(tr('go'));
-  round();
+  $('fwd').disabled = mode !== 'duel';
+  $('count').textContent = '';
+  if (mode === 'duel') sortie();
+  else { say(tr('go')); round(); }
   requestAnimationFrame(frame);
 }
+// ----- 出撃（一騎打ち） -----
+let duel = null, lines = [], reveal = null, heardAt = -1e9, nextCreak = 0, nextBreath = 0, thrustOn = false;
+const relTo = (o) => bearing(duel.me, o) - heading;
+function sortie() {
+  clearTimeout(timer);
+  lines = [];
+  reveal = null;
+  thrustOn = false;
+  duel = createDuel(onDuel);
+  nextCreak = 5;
+  nextBreath = 0;
+  phase = 'listen';
+  startedAt = performance.now();
+  $('play').classList.remove('hit', 'noflag');
+  $('verdict').hidden = true;
+  $('fire').disabled = false;
+  drawAmmo();
+  say(tr('dgo'));
+  sound.play('ready');
+  sound.enemyPoint(relTo(duel.foe), true, sound.carry(duel.dist));
+  sound.enemyOn();
+}
+function drawAmmo() {
+  const d = mode === 'duel' && duel;
+  $('fire').querySelector('b').textContent = tr('fire') + (d ? ` ${CFG.duel.torpedoes - duel.shots}` : '');
+  $('fire').querySelector('i').textContent = d ? `${tr('hold')}: ${tr('ping')} ${CFG.duel.pings - duel.pings}` : '';
+}
+function onDuel(what, how) {
+  if (what === 'foePing') {
+    heardAt = performance.now();
+    sound.playFrom('foePing', relTo(duel.foe), Math.max(0.35, 1 - duel.dist / 700));
+  } else if (what === 'missed') { sound.play('miss'); say(tr('miss')); }
+  else if (what === 'found') say(tr('found'));
+  else if (what === 'escaped') { sound.play('ready'); say(tr('lost')); }
+  else if (what === 'end') endDuel(how);
+}
+function firePing() {
+  if (mode !== 'duel' || phase !== 'listen' || !duel.ping()) return;
+  reveal = { at: performance.now(), x: duel.foe.x, y: duel.foe.y, h: duel.foe.h };
+  sound.play('ping');
+  sound.playFrom('echo', relTo(duel.foe), 1 - Math.min(0.6, duel.dist / 800), duel.dist / 400);
+  drawAmmo();
+}
+function mark() {
+  if (mode !== 'duel' || phase !== 'listen') return;
+  lines = [...lines, { x: duel.me.x, y: duel.me.y, h: heading }].slice(-4);
+}
+function endDuel(how) {
+  phase = 'verdict';
+  $('fire').disabled = $('fwd').disabled = true;
+  sound.enemyOff();
+  sound.setSelf(0);
+  sound.play(how === 'hit' ? 'hit' : 'miss');
+  $('play').classList.toggle('noflag', how === 'empty');
+  $('play').classList.add('hit');
+  const head = tr({ hit: 'hit', caught: 'lose', empty: 'empty' }[how]);
+  $('verdict').querySelector('strong').textContent = head;
+  $('verdict').querySelector('span').textContent = '';
+  $('verdict').hidden = false;
+  say(head);
+  timer = setTimeout(next, CFG.nextSec * 1000);
+}
+function runDuel(dt, now) {
+  duel.step(dt, heading, thrustOn || keys.up);
+  if (phase !== 'listen') return;
+  sound.enemyPoint(relTo(duel.foe), false, sound.carry(duel.dist, duel.noise));
+  sound.setSelf(duel.noise);
+  $('fire').classList.toggle('wait', !!duel.torpedo || duel.reload > 0);
+  // 艦の中の音。静かなときのきしみと水滴、追われているときの息
+  if (duel.time > nextCreak) {
+    if (duel.noise < 0.2) sound.play(Math.random() < 0.5 ? 'creak' : 'drip');
+    nextCreak = duel.time + 6 + Math.random() * 8;
+  }
+  if (duel.hunted && duel.time > nextBreath) { sound.play('breath'); nextBreath = duel.time + 4 - duel.lock; }
+}
+function finishDuel() {
+  leave();
+  const d = duel, m = Math.round(d.closest);
+  const sec = new Intl.NumberFormat(`${lang()}-u-nu-latn`, { style: 'unit', unit: 'second', unitDisplay: 'short', maximumFractionDigits: 0 }).format(d.quiet);
+  store.set('sonar.duel', [{ at: Date.now(), end: d.over, sec: Math.round(d.time), quiet: Math.round(d.quiet), closest: m, shots: d.shots, pings: d.pings }, ...store.get('sonar.duel', [])].slice(0, 50));
+  shareLine = tr('dshare', { c: `${m} m`, q: sec });
+  $('r-how').textContent = tr({ hit: 'hit', caught: 'lose', empty: 'empty' }[d.over]);
+  $('r-close').textContent = `${m} m`;
+  $('r-quiet').textContent = sec;
+  $('r-shots').textContent = d.shots;
+  $('r-pings').textContent = d.pings;
+  showResult(true);
+  say(`${$('r-how').textContent}. ${tr('close')} ${m} m. ${tr('quiet')} ${sec}`);
+}
+
+// ----- 練習 -----
 function round() {
   clearTimeout(timer);
   const away = CFG.minStartDeg + Math.random() * (180 - CFG.minStartDeg);
   enemyAt = heading + (Math.random() < 0.5 ? -away : away);
   phase = 'listen';
   startedAt = performance.now();
-  $('play').classList.remove('hit');
+  $('play').classList.remove('hit', 'noflag');
   $('verdict').hidden = true;
   $('fire').disabled = false;
+  $('fire').classList.remove('wait');
+  drawAmmo();
   $('count').textContent = `${log.length + 1} / ${CFG.rounds}`;
   sound.play('ready');
   sound.enemyPoint(enemyAt - heading, true);
@@ -116,6 +216,10 @@ function round() {
 function fire() {
   const now = performance.now();
   if (phase !== 'listen' || now - startedAt < CFG.fireGuardSec * 1000) return;
+  if (mode === 'duel') {
+    if (duel.fire(heading)) { sound.play('launch'); drawAmmo(); }
+    return;
+  }
   phase = 'torpedo';
   shotAt = heading;
   shotTime = now;
@@ -143,13 +247,16 @@ function next() {
   if (phase !== 'verdict') return;
   clearTimeout(timer);
   sound.stopFx();
+  if (mode === 'duel') return finishDuel();
   if (log.length < CFG.rounds) round();
   else finish();
 }
 function leave() {
   clearTimeout(timer);
   phase = 'idle';
-  keys.left = keys.right = false;
+  keys.left = keys.right = keys.up = thrustOn = false;
+  releaseAll();
+  sound.setSelf(0);
   sound.stopFx();
   sound.enemyOff();
   sound.setSea(false);
@@ -159,14 +266,20 @@ function leave() {
 }
 
 // ---------- 結果 ----------
-let summary = { h: 0, a: 0, r: CFG.rounds };
+let shareLine = '';
+function showResult(isDuel) {
+  $('r-how').hidden = $('r-duel').hidden = !isDuel;
+  $('r-aim').hidden = $('r-list').hidden = isDuel;
+  if (isDuel) $('r-past').hidden = true;
+  show('result');
+}
 function stats(errs, hits) {
   return { h: hits, a: Math.round(errs.reduce((s, e) => s + Math.abs(e), 0) / errs.length), r: errs.length };
 }
 function finish() {
   leave();
   const errs = log.map((l) => l.err);
-  summary = stats(errs, log.filter((l) => l.hit).length);
+  const summary = stats(errs, log.filter((l) => l.hit).length);
   const past = store.get('sonar.log', []);
   store.set('sonar.log', [{ at: Date.now(), by: turned ? 'turn' : 'swipe', hits: summary.h, errs, secs: log.map((l) => l.sec) }, ...past].slice(0, 50));
   $('r-hits').innerHTML = `${summary.h}<small> / ${summary.r}</small>`;
@@ -184,11 +297,12 @@ function finish() {
     }
     return li;
   }));
-  show('result');
+  shareLine = tr('shareText', summary);
+  showResult(false);
   say(`${tr('hits')} ${summary.h} / ${summary.r}. ${tr('avg')} ${summary.a}°`);
 }
 async function share() {
-  const text = `${tr('shareText', summary)}\n${fullTitle()}`;
+  const text = `${shareLine}\n${fullTitle()}`;
   if (navigator.share) {
     try { return await navigator.share({ text, url: URL_SHARE }); }
     catch (e) { if (e.name === 'AbortError') return; }
@@ -210,44 +324,70 @@ async function share() {
   setTimeout(() => $('toast').classList.remove('on'), 1600);
 }
 
-// ---------- なぞる操作 ----------
-let drag = null, dragged = false;
+// ---------- 指とキー ----------
+// 指ごとに見る。左下を押したまま、別の指でも同じ指でも向きを変えられる
+const fingers = new Map();
+const TAP = 10; // これより動いたら「なぞり」とみなす（ピクセル）
+function releaseAll() {
+  for (const f of fingers.values()) clearTimeout(f.hold);
+  fingers.clear();
+  thrustOn = false;
+  $('fwd').classList.remove('on');
+}
 $('play').addEventListener('pointerdown', (e) => {
   sound.resume();
-  if (drag) return;
-  drag = { id: e.pointerId, x: e.clientX, x0: e.clientX };
-  dragged = false;
+  const at = e.target.closest?.('button')?.id ?? '';
+  const f = { x: e.clientX, x0: e.clientX, at, moved: false, hold: 0 };
+  if (at === 'fwd') { thrustOn = true; $('fwd').classList.add('on'); }
+  if (at === 'fire' && mode === 'duel') {
+    f.hold = setTimeout(() => { if (!f.moved) { f.at = ''; f.moved = true; firePing(); } }, CFG.duel.pingHoldSec * 1000);
+  }
+  fingers.set(e.pointerId, f);
 });
 addEventListener('pointermove', (e) => {
-  if (drag?.id !== e.pointerId) return;
-  if (Math.abs(e.clientX - drag.x0) > 10) dragged = true;
-  heading += ((e.clientX - drag.x) / Math.min(innerWidth, 520)) * CFG.swipeDegPerWidth * CFG.swipeSign;
-  drag.x = e.clientX;
+  const f = fingers.get(e.pointerId);
+  if (!f) return;
+  if (Math.abs(e.clientX - f.x0) > TAP) { f.moved = true; clearTimeout(f.hold); }
+  heading += ((e.clientX - f.x) / Math.min(innerWidth, 520)) * CFG.swipeDegPerWidth * CFG.swipeSign;
+  f.x = e.clientX;
 });
-// なぞり始めが発射の場所でも、動かしたときは撃たない。
-// なぞった直後のタップは click が届かないことがあるので、指を離した時点で撃つ
-addEventListener('pointerup', (e) => {
-  if (drag?.id !== e.pointerId) return;
-  drag = null;
-  if (!dragged && e.target.closest?.('#fire')) fire();
-});
-addEventListener('pointercancel', (e) => { if (drag?.id === e.pointerId) drag = null; });
-// キーボードや読み上げ機能からの操作
-$('fire').addEventListener('click', (e) => { if (!dragged || e.detail === 0) fire(); });
+function lift(e, done) {
+  const f = fingers.get(e.pointerId);
+  if (!f) return;
+  fingers.delete(e.pointerId);
+  clearTimeout(f.hold);
+  if (f.at === 'fwd') { thrustOn = false; $('fwd').classList.remove('on'); }
+  if (!done || f.moved) return;
+  // なぞった直後のタップは click が届かないことがあるので、指を離した時点で撃つ
+  if (f.at === 'fire') fire();
+  else if (!f.at) mark();
+}
+addEventListener('pointerup', (e) => lift(e, true));
+addEventListener('pointercancel', (e) => lift(e, false));
+$('play').addEventListener('contextmenu', (e) => e.preventDefault());
+$('play').addEventListener('mousedown', (e) => e.preventDefault()); // 押したボタンに Space が効かないように
+// キーボードや読み上げ機能からの操作（指の操作は上で済んでいる）
+$('fire').addEventListener('click', (e) => { if (e.detail === 0) fire(); });
+$('fwd').addEventListener('click', (e) => { if (e.detail === 0) $('fwd').classList.toggle('on', thrustOn = !thrustOn); });
 
 addEventListener('keydown', (e) => {
   if (screen !== 'play') return;
+  const onButton = e.target.tagName === 'BUTTON', once = !e.repeat;
   if (e.key === 'ArrowLeft') keys.left = true;
   else if (e.key === 'ArrowRight') keys.right = true;
-  else if (e.key === ' ' && !e.repeat && e.target.tagName !== 'BUTTON') phase === 'verdict' ? next() : fire();
+  else if (e.key === 'ArrowUp') keys.up = true;
+  else if (e.key === ' ' && !onButton) { if (once) phase === 'verdict' ? next() : fire(); }
+  else if (e.key === 'Enter' && !onButton) { if (once) phase === 'verdict' ? next() : mark(); }
+  else if (e.key.toLowerCase() === 'p') { if (once) firePing(); }
   else return;
   e.preventDefault();
 });
 addEventListener('keyup', (e) => {
   if (e.key === 'ArrowLeft') keys.left = false;
   if (e.key === 'ArrowRight') keys.right = false;
+  if (e.key === 'ArrowUp') keys.up = false;
 });
-addEventListener('blur', () => { keys.left = keys.right = false; });
+addEventListener('blur', () => { keys.left = keys.right = keys.up = false; releaseAll(); });
 
 // ---------- 描画（軽くするため、線を数本だけ） ----------
 const cv = $('view'), g = cv.getContext('2d', { alpha: false });
@@ -270,6 +410,53 @@ function label(deg, len, text, color) {
   g.fillStyle = color;
   g.fillText(text, Math.sin(a) * len, -Math.cos(a) * len);
 }
+// 海底の線。ピンの瞬間だけ見える
+function seabed(scale, alpha) {
+  g.strokeStyle = `rgba(90,170,215,${alpha * 0.55})`;
+  g.lineWidth = 1;
+  const { x: mx, y: my } = duel.me, R = CFG.view.ringMeters;
+  for (let k = -4; k <= 4; k++) {
+    const base = Math.round(my / 110) * 110 + k * 110;
+    g.beginPath();
+    for (let dx = -R; dx <= R; dx += R / 12) {
+      const wx = mx + dx, wy = base + 34 * Math.sin(wx * 0.011 + base) + 18 * Math.sin(wx * 0.027 + base * 2);
+      g.lineTo(dx * scale, -(wy - my) * scale);
+    }
+    g.stroke();
+  }
+}
+function drawDuel(len, now) {
+  const scale = len / CFG.view.ringMeters, { me, torpedo } = duel;
+  const px = (o) => [(o.x - me.x) * scale, -(o.y - me.y) * scale];
+  g.save();
+  g.beginPath(); g.arc(0, 0, len, 0, 7); g.clip();
+  for (const [i, l] of lines.entries()) {
+    const [x, y] = px(l), a = (l.h * Math.PI) / 180;
+    g.strokeStyle = i === lines.length - 1 ? '#7a6a48' : '#4d452f'; g.lineWidth = 1.2;
+    g.beginPath(); g.moveTo(x, y); g.lineTo(x + Math.sin(a) * len * 3, y - Math.cos(a) * len * 3); g.stroke();
+    g.fillStyle = '#7a6a48'; g.beginPath(); g.arc(x, y, 2, 0, 7); g.fill();
+  }
+  if (reveal) {
+    const p = (now - reveal.at) / (CFG.duel.revealSec * 1000);
+    if (p >= 1) reveal = null;
+    else {
+      const a = Math.min(1, p * 8) * (1 - p ** 3);
+      seabed(scale, a);
+      g.save();
+      g.translate(...px(reveal)); g.rotate((reveal.h * Math.PI) / 180);
+      g.fillStyle = `rgba(190,235,255,${a})`;
+      g.beginPath(); g.ellipse(0, 0, 4.5, 14, 0, 0, 7); g.fill();
+      g.restore();
+      g.strokeStyle = `rgba(159,232,255,${a * 0.6})`;
+      g.beginPath(); g.arc(0, 0, len * Math.min(1, p * 2.5), 0, 7); g.stroke();
+    }
+  }
+  if (torpedo) { const [x, y] = px(torpedo); g.fillStyle = '#9fe8ff'; g.beginPath(); g.arc(x, y, 2, 0, 7); g.fill(); }
+  g.restore();
+  // 敵のピンが届いたとき、円だけが光る（方向は出さない）
+  const f = 1 - (now - heardAt) / 500;
+  if (f > 0) { g.strokeStyle = `rgba(255,140,110,${f * 0.8})`; g.lineWidth = 2; g.beginPath(); g.arc(0, 0, len, 0, 7); g.stroke(); }
+}
 function frame(now) {
   if (screen !== 'play') return;
   requestAnimationFrame(frame);
@@ -277,8 +464,10 @@ function frame(now) {
   const dt = Math.min(0.1, (now - lastFrame) / 1000);
   lastFrame = now;
   if (keys.left !== keys.right) heading += (keys.right ? 1 : -1) * CFG.keyDegPerSec * dt;
+  if (mode === 'duel' && phase === 'listen') runDuel(dt, now);
+  if (mode === 'duel' && phase === 'verdict') return;
   const rel = sound.wrap(enemyAt - heading);
-  if (phase !== 'verdict' && !(Math.abs(rel - lastPoint) < 0.1)) { sound.enemyPoint(rel); lastPoint = rel; }
+  if (mode === 'practice' && phase !== 'verdict' && !(Math.abs(rel - lastPoint) < 0.1)) { sound.enemyPoint(rel); lastPoint = rel; }
   if (phase === 'verdict' && log.at(-1).hit) return; // 明るい海面が覆うので描かない
 
   const len = Math.min(W * 0.4, H * 0.27);
@@ -289,10 +478,11 @@ function frame(now) {
   g.translate(W / 2, H * 0.42);
   g.strokeStyle = '#0c1d25'; g.lineWidth = 1;
   g.beginPath(); g.arc(0, 0, len, 0, 7); g.stroke();
+  if (mode === 'duel') drawDuel(len, now);
   ray(deg, len, '#3f7f93', 1.2);
 
   if (phase === 'listen') {
-    const amp = CFG.view.waveShowsSignal ? 2 + 12 * sound.hearing(rel).screw : 5;
+    const amp = CFG.view.waveShowsSignal ? 2 + 12 * sound.hearing(rel).screw : mode === 'duel' ? 4 + 12 * duel.noise : 5; // 自分が音を立てると乱れる
     g.rotate((deg * Math.PI) / 180);
     g.strokeStyle = '#9fe8ff'; g.lineWidth = 1.4;
     g.beginPath();
@@ -324,7 +514,8 @@ function frame(now) {
 for (const [code, l] of Object.entries(LANGS)) $('lang').add(new Option(l.name, code));
 applyLang(detect());
 $('lang').addEventListener('change', (e) => applyLang(e.target.value, true));
-$('start').addEventListener('click', onStart);
+$('start').addEventListener('click', () => onStart('duel'));
+$('practice').addEventListener('click', () => onStart('practice'));
 $('how-open').addEventListener('click', () => show('how'));
 for (const b of document.querySelectorAll('[data-go]')) b.addEventListener('click', () => show(b.dataset.go));
 $('heard').addEventListener('click', begin);
@@ -335,7 +526,7 @@ $('next').addEventListener('click', next);
 $('again').addEventListener('click', () => { sound.resume(); begin(); });
 $('share').addEventListener('click', share);
 document.addEventListener('visibilitychange', () => {
-  if (document.hidden) return sound.suspend();
+  if (document.hidden) { releaseAll(); return sound.suspend(); }
   turn.reset();
   if (screen === 'play') { sound.resume(); keepAwake(); }
 });

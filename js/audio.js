@@ -107,6 +107,27 @@ const RECIPES = {
     return Math.min(1, t / 0.04) * a + (u > 0 ? Math.min(1, u / 0.04) * Math.exp(-u * 4) * Math.sin(TAU * 220 * u) : 0);
   }))],
   ready: () => [normalize(tone(0.35, (t) => Math.min(1, t / 0.02) * Math.exp(-t * 14) * (Math.sin(TAU * 440 * t) + 0.4 * Math.sin(TAU * 880 * t))))],
+  // 自分が進む音：水の流れと、低いうなり
+  self: () => {
+    const a = loopNoise(LOOP, (x) => lowpass(lowpass(highpass(x, 180), 1500), 2600));
+    for (let i = 0; i < a.length; i++) {
+      const t = i / SR;
+      a[i] = a[i] * (0.85 + 0.15 * Math.sin(TAU * 0.5 * t)) + 0.12 * Math.sin(TAU * 90 * t) + 0.07 * Math.sin(TAU * 180 * t);
+    }
+    return [normalize(a)];
+  },
+  ping: () => [normalize(tone(1.8, (t) => Math.min(1, t / 0.03) * Math.exp(-t * 2.8) * (Math.sin(TAU * 1180 * t) + 0.25 * Math.sin(TAU * 590 * t))))],
+  echo: () => [normalize(tone(1, (t) => Math.min(1, t / 0.08) * Math.exp(-t * 4) * Math.sin(TAU * 1120 * t)))],
+  foePing: () => [normalize(tone(2, (t) => Math.min(1, t / 0.03) * (Math.exp(-t * 2.2) * Math.sin(TAU * 640 * t) + 0.35 * Math.exp(-t * 4) * Math.sin(TAU * 1730 * t))))],
+  creak: () => {
+    const n = lowpass(highpass(noise(1.4 * SR), 200), 900);
+    return [normalize(tone(1.4, (t) => Math.sin(Math.PI * t / 1.4) * Math.pow(Math.abs(Math.sin(TAU * (9 * t + 5 * t * t))), 12) * (n[Math.floor(t * SR)] * 2 + Math.sin(TAU * (240 + 60 * t) * t))))];
+  },
+  drip: () => [normalize(tone(0.3, (t) => Math.min(1, t / 0.005) * Math.exp(-t * 22) * Math.sin(TAU * (900 + 1400 * t) * t)))],
+  breath: () => {
+    const n = lowpass(highpass(noise(2.6 * SR), 500), 1800);
+    return [normalize(tone(2.6, (t) => n[Math.floor(t * SR)] * (t < 1.1 ? Math.sin(Math.PI * t / 1.1) ** 2 * 0.6 : t > 1.3 ? Math.sin(Math.PI * (t - 1.3) / 1.3) ** 2 : 0)))];
+  },
   test: () => [normalize(tone(1, (t) => Math.min(1, t / 0.05) * Math.exp(-t * 3.5) * (Math.sin(TAU * 440 * t) + 0.5 * Math.sin(TAU * 880 * t) + 0.25 * Math.sin(TAU * 1320 * t))))],
 };
 
@@ -149,6 +170,16 @@ export function hearing(rel) {
   };
 }
 
+/** 敵までの距離と、自分の立てる音（0〜1）による弱まり。 */
+export function carry(dist, selfNoise = 0) {
+  const r = CFG.range;
+  // 近くほど急に変わるよう、距離は対数で見る
+  const p = clamp(Math.log(dist / r.near) / Math.log(r.far / r.near), 0, 1.25);
+  const mask = 1 - r.selfMask * clamp(selfNoise, 0, 1);
+  return { engine: db(-r.engineDb * p) * mask, screw: db(-r.screwDb * p) * mask, cut: Math.pow(r.cut, p) };
+}
+const HERE = { engine: 1, screw: 1, cut: 1 };
+
 /** 敵1隻ぶんの音のつなぎ。確認用のオフライン計算でも同じものを使う。 */
 export function createEnemy(ctx, out) {
   const e = CFG.enemy;
@@ -181,11 +212,11 @@ export function createEnemy(ctx, out) {
     else param.setTargetAtTime(v, ctx.currentTime, CFG.space.glide);
   };
   return {
-    point(rel, now = false) {
+    point(rel, now = false, far = HERE) {
       const h = hearing(rel);
-      set(engine.gain, e.engine * h.engine, now);
-      set(screw.gain, e.screw * h.screw, now);
-      set(muffle.frequency, h.cut, now);
+      set(engine.gain, e.engine * h.engine * far.engine, now);
+      set(screw.gain, e.screw * h.screw * far.screw, now);
+      set(muffle.frequency, Math.max(300, h.cut * far.cut), now);
       [h.left, h.right].forEach((ear, i) => {
         set(ears[i].delay.delayTime, ear.delay, now);
         set(ears[i].cut.frequency, ear.cut, now);
@@ -200,7 +231,7 @@ export function createEnemy(ctx, out) {
 }
 
 // ---------- 再生 ----------
-let ctx = null, master, sea, enemy, buffers;
+let ctx = null, master, sea, self, enemy, buffers;
 
 /** 最初のタップの中で呼ぶ（iPhone はここでしか音を始められない）。 */
 export function start() {
@@ -212,11 +243,13 @@ export function start() {
   master.gain.value = CFG.master;
   master.connect(ctx.destination);
   buffers = Object.fromEntries(Object.entries(raw).map(([k, v]) => [k, toBuffer(ctx, v)]));
-  sea = ctx.createGain();
-  sea.gain.value = 0;
-  sea.connect(master);
-  const s = ctx.createBufferSource();
-  s.buffer = buffers.sea; s.loop = true; s.connect(sea); s.start();
+  [sea, self] = ['sea', 'self'].map((name) => {
+    const s = ctx.createBufferSource(), g = ctx.createGain();
+    s.buffer = buffers[name]; s.loop = true;
+    g.gain.value = 0;
+    s.connect(g); g.connect(master); s.start();
+    return g;
+  });
   enemy = createEnemy(ctx, master);
   resume();
 }
@@ -227,7 +260,8 @@ export function suspend() {
   if (ctx && ctx.state === 'running') ctx.suspend().catch(() => {});
 }
 export function setSea(on) { sea?.gain.setTargetAtTime(on ? CFG.ambience : 0, ctx.currentTime, 0.6); }
-export const enemyPoint = (rel, now) => enemy?.point(rel, now);
+export function setSelf(noise) { self?.gain.setTargetAtTime(CFG.selfNoise * noise, ctx.currentTime, 0.08); }
+export const enemyPoint = (rel, now, far) => enemy?.point(rel, now, far);
 export const enemyOn = () => enemy?.fade(true, CFG.enemy.fadeIn);
 export const enemyOff = (sec = 0.6) => enemy?.fade(false, sec);
 
@@ -244,6 +278,23 @@ export function play(name, pan = 0, delay = 0) {
     g.connect(m, 0, pan < 0 ? 0 : 1);
     m.connect(master);
   } else g.connect(master);
+  src.start(ctx.currentTime + delay);
+  playing.add(src);
+  src.onended = () => playing.delete(src);
+}
+/** ある方向から鳴らす。level は 0〜1。 */
+export function playFrom(name, rel, level = 1, delay = 0) {
+  if (!ctx) return;
+  const h = hearing(rel), src = ctx.createBufferSource(), m = ctx.createChannelMerger(2), cut = ctx.createBiquadFilter();
+  src.buffer = buffers[name];
+  cut.frequency.value = Math.max(900, h.cut);
+  src.connect(cut);
+  [h.left, h.right].forEach((ear, i) => {
+    const g = ctx.createGain();
+    g.gain.value = clamp(CFG.fx[name] * level, 0, CFG.fxCeiling) * ear.gain;
+    cut.connect(g); g.connect(m, 0, i);
+  });
+  m.connect(master);
   src.start(ctx.currentTime + delay);
   playing.add(src);
   src.onended = () => playing.delete(src);

@@ -50,20 +50,31 @@ input { width: 24px; height: 24px; flex: none; accent-color: var(--light); }
 #play button { touch-action: none; }
 #quit { position: absolute; top: calc(8px + env(safe-area-inset-top)); left: 8px; width: 52px; padding: 0; border: 0; color: #4c6470; }
 #count { position: absolute; top: calc(20px + env(safe-area-inset-top)); right: 24px; color: #4c6470; font-variant-numeric: tabular-nums; }
-#fire { position: absolute; right: 0; bottom: 0; width: 50%; height: 32%; border: 0; border-radius: 0; padding: 0; background: none; }
-#fire span {
-  position: absolute; right: 22px; bottom: calc(26px + env(safe-area-inset-bottom)); width: 96px; height: 96px; padding: 4px;
+#fire, #fwd { position: absolute; right: 0; bottom: 0; width: 50%; height: 32%; border: 0; border-radius: 0; padding: 0; background: none; }
+#fwd { right: auto; left: 0; }
+#fwd span { left: 22px; }
+#fire span { right: 22px; }
+#fire b { font-weight: 500; }
+#fire i { font-style: normal; font-size: 12px; opacity: .8; }
+#fire i:empty { display: none; }
+#fire span, #fwd span {
+  position: absolute; bottom: calc(26px + env(safe-area-inset-bottom)); width: 112px; height: 112px; padding: 8px; align-content: center;
   display: grid; place-items: center; text-align: center; line-height: 1.25; font-size: 15px;
   border: 1px solid #2a4754; border-radius: 50%; color: #8fb0bd;
 }
-#fire:active span { background: #0e2a35; }
-#fire:disabled { visibility: hidden; }
+#fire:active span, #fwd.on span { background: #0e2a35; }
+#fire.wait span { opacity: .4; }
+#fwd:disabled, #fire:disabled { visibility: hidden; }
 #verdict { position: absolute; inset: auto 24px calc(34px + env(safe-area-inset-bottom)); max-width: 400px; margin: auto; display: grid; gap: 6px; text-align: center; }
 #verdict strong { font-size: 21px; font-weight: 600; line-height: 1.45; }
 #verdict button { margin-top: 10px; background: #02070bcc; }
+.noflag .flag { display: none; }
 .hit #verdict { color: #fff; }
 .hit #quit, .hit #count { color: #0d3a4e; }
 
+#how h3 { font-size: 18px; color: var(--ink); margin-top: 6px; }
+#r-how { font-size: 18px; }
+#r-duel dd { font-size: 34px; }
 dl { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
 dt { color: var(--dim); font-size: 15px; line-height: 1.4; }
 dd { font-size: 44px; line-height: 1.25; font-weight: 600; font-variant-numeric: tabular-nums; }
