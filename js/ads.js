@@ -12,7 +12,7 @@ const UNITS = {
   // このゲームの広告ユニット。空の種類は、Google Play 用のビルドでも出さない
   production: {
     banner: 'ca-app-pub-6411535997477460/9118238151',
-    interstitial: '',
+    interstitial: 'ca-app-pub-6411535997477460/2764903595',
     rewarded: '',
   },
 };
