@@ -136,7 +136,7 @@ function begin() {
   $('count').textContent = '';
   if (mode === 'duel') sortie();
   else { say(tr('go')); round(); }
-  requestAnimationFrame(frame);
+  nextFrame();
 }
 // ----- 一時停止 -----
 let pausedAt = 0;
@@ -166,7 +166,7 @@ function back2play() {
   resize();
   keepAwake();
   lastFrame = performance.now();
-  requestAnimationFrame(frame);
+  nextFrame();
 }
 function toTitle() { speak.hush(); leave(); show('title'); }
 // 浮上の場面を出す、しまう
@@ -773,9 +773,11 @@ function drawDuel(len, now) {
   const f = 1 - (now - heardAt) / 500;
   if (f > 0) { g.strokeStyle = `rgba(255,140,110,${f * 0.8})`; g.lineWidth = 2; g.beginPath(); g.arc(0, 0, len, 0, 7); g.stroke(); }
 }
+let frameId = 0; // 繰り返しは、いつも1本だけにする
+function nextFrame() { cancelAnimationFrame(frameId); frameId = requestAnimationFrame(frame); }
 function frame(now) {
   if (screen !== 'play') return;
-  requestAnimationFrame(frame);
+  nextFrame();
   if (now - lastFrame < 1000 / CFG.view.fps - 4) return;
   const dt = Math.min(0.1, (now - lastFrame) / 1000);
   lastFrame = now;
