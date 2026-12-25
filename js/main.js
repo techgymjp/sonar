@@ -13,7 +13,7 @@ import { LANGS, detect, setLang, lang, tr, fullTitle } from './i18n.js';
 
 const $ = (id) => document.getElementById(id);
 const URL_SHARE = 'https://techgymjp.github.io/sonar/';
-const TOUCH = matchMedia('(pointer: coarse)').matches;
+const TOUCH = isApp || matchMedia('(pointer: coarse)').matches;
 const store = {
   get(k, d) { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } },
   set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} },
