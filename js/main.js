@@ -12,7 +12,7 @@ import { createScene } from './scene.js';
 import { LANGS, detect, setLang, lang, tr, fullTitle } from './i18n.js';
 
 const $ = (id) => document.getElementById(id);
-const URL_SHARE = 'https://techgym.jp/column/claude-code-game-sonar/';
+const URL_SHARE = 'https://techgymjp.github.io/sonar/';
 const TOUCH = isApp || matchMedia('(pointer: coarse)').matches;
 const store = {
   get(k, d) { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } },
@@ -613,7 +613,7 @@ function finish() {
   say(`${tr('hits')} ${summary.h} / ${summary.r}. ${tr('avg')} ${summary.a}°`);
 }
 async function share() {
-  const text = `${shareLine}\n${fullTitle()}`;
+  const text = `${shareLine}\n${fullTitle()}\n#techgym`;
   if (await shareApp(text, URL_SHARE)) return;
   if (navigator.share) {
     try { return await navigator.share({ text, url: URL_SHARE }); }
