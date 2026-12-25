@@ -653,7 +653,7 @@ function drawDuel(len, now) {
     g.fillStyle = '#7a6a48'; g.beginPath(); g.arc(x, y, 2, 0, 7); g.fill();
   }
   if (reveal) {
-    const p = (now - reveal.at) / (CFG.duel.revealSec * 1000);
+    const p = Math.max(0, now - reveal.at) / (CFG.duel.revealSec * 1000); // 描画の時刻は、押した時刻より少し前のことがある
     if (p >= 1) reveal = null;
     else {
       const a = Math.min(1, p * 8) * (1 - p ** 3);

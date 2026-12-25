@@ -1,4 +1,4 @@
-# 無音潜航（段階4の試作）
+# 無音潜航
 
 画面は真っ暗。耳だけで敵の潜水艦の方向を当てる、縦画面のブラウザゲーム。
 https://techgymjp.github.io/sonar/
@@ -21,6 +21,8 @@ https://techgymjp.github.io/sonar/
 | `js/replay.js` | 上からの答え合わせ |
 | `js/scene.js` | 3Dの海、潜水艦、爆発。使えない端末では背景の色だけになる |
 | `js/speak.js` | 読み上げ |
+| `js/sense.js` | 音の向きと強さを、波形と振動でも表す設定 |
+| `js/native.js` | アプリのときだけの処理（戻るボタン、共有、読み上げ） |
 | `js/turn.js` | スマホの向き |
 | `js/i18n.js` | 20言語の文言 |
 | `js/main.js` | 進行、操作、描画、結果、シェア |
@@ -32,3 +34,10 @@ https://techgymjp.github.io/sonar/
 
 `sonar.duel` の `kind` は duel（出撃）か busy（にぎやかな海）、`whales` は怒らせたクジラの数、`end` の cargo は貨物船に撃って失敗。
 聞き分けの記録は `sonar.ear`。`is` が鳴った音、`said` が答え。
+
+## Androidアプリ
+
+techgymjp/russell などと同じ構成（Capacitor 8、パッケージ名 `jp.techgym.sonar`）。広告は入れていない。
+`main` に push すると、GitHub Actions が動作確認用のAPKを作り、[Releases の android-latest](https://github.com/techgymjp/sonar/releases/tag/android-latest) に載せる。
+Google Play 用の署名付きAABは、鍵のある techgymjp/play-publisher で作る。ストアの文章と画像は [docs/store/listing.md](docs/store/listing.md)。
+手元で動かすには `npm ci`、`npm run android:sync`、`npm run android:open`。
