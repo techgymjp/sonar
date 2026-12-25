@@ -3,6 +3,8 @@ import * as sound from './audio.js';
 import * as speak from './speak.js';
 import * as sense from './sense.js';
 import { isApp, onBack, exitApp, shareApp } from './native.js';
+import { ads } from './ads.js';
+import { APP_VERSION } from './build-info.js';
 import * as turn from './turn.js';
 import { createDuel, bearing, peak, score } from './duel.js';
 import { playReplay } from './replay.js';
@@ -25,6 +27,17 @@ function show(id) {
   screen = id;
   scrollTo(0, 0);
   document.querySelector(`#${id} h2`)?.focus();
+  ads.banner(['title', 'how', 'pause', 'result'].includes(id)); // 音を聞く画面では、バナーを出さない
+}
+// 全画面広告をはさんでから進む。ウェブ版では、すぐ進む
+let waiting = false;
+async function afterAd(next) {
+  if (!isApp) return next();
+  if (waiting) return;
+  waiting = true;
+  await ads.interstitial();
+  waiting = false;
+  next();
 }
 function applyLang(code, save) {
   setLang(code, save);
@@ -93,7 +106,7 @@ function enter() {
   if (want === 'ear') return openEar();
   mode = 'duel';
   busy = want === 'busy';
-  begin();
+  afterAd(begin);
 }
 let phase = 'idle';      // idle → listen → （練習だけ torpedo）→ verdict
 let heading = 0;         // 聞いている方向（右回りが正）
@@ -125,6 +138,37 @@ function begin() {
   else { say(tr('go')); round(); }
   requestAnimationFrame(frame);
 }
+// ----- 一時停止 -----
+let pausedAt = 0;
+function pause() {
+  if (screen !== 'play' || phase !== 'listen') return false;
+  pausedAt = performance.now();
+  releaseAll();
+  keys.left = keys.right = keys.up = false;
+  speak.hush();
+  sense.stop();
+  sound.suspend();
+  show('pause');
+  say(tr('paused'));
+  return true;
+}
+function resume() {
+  const gone = performance.now() - pausedAt;
+  startedAt += gone;
+  if (daze) daze.at += gone;
+  if (reveal) reveal.at += gone;
+  back2play();
+}
+function back2play() {
+  sound.resume();
+  turn.reset();
+  show('play');
+  resize();
+  keepAwake();
+  lastFrame = performance.now();
+  requestAnimationFrame(frame);
+}
+function toTitle() { speak.hush(); leave(); show('title'); }
 // 浮上の場面を出す、しまう
 let scene = null;
 const STILL = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -153,8 +197,11 @@ function heardNow() {
   if (mode === 'practice') return [['enemy', sense.level(enemyAt - heading, { screw: 1 })]];
   return [duel.foe, ...duel.others].map((c) => [c.kind ?? 'enemy', sense.level(relTo(c), sound.carry(Math.hypot(c.x - duel.me.x, c.y - duel.me.y), duel.noise))]);
 }
+let conts = 0; // 動画を見てやり直した回数
 function sortie() {
   clearTimeout(timer);
+  conts = 0;
+  $('cont-ad').hidden = true;
   lines = [];
   reveal = null;
   thrustOn = false;
@@ -170,6 +217,9 @@ function sortie() {
   drawAmmo();
   say(`${tr('dgo')} ${speak.isOn() ? tr('vc') : ''}`);
   sound.play('ready');
+  hearVoices();
+}
+function hearVoices() {
   hearAll(true);
   sound.voiceOn('enemy');
   duel.others.forEach((c, i) => sound.voiceOn(voiceOf(c, i)));
@@ -223,7 +273,43 @@ function endDuel(how) {
   $('verdict').querySelector('span').textContent = '';
   $('verdict').hidden = false;
   say(head);
+  if (how !== 'hit' && isApp && conts < CFG.ads.continues && ads.rewardReady) { timer = setTimeout(offerRetry, CFG.ads.offerAfter * 1000); return; }
   timer = setTimeout(next, (!scene?.ok ? CFG.nextSec : how === 'hit' ? CFG.scene.showSec : CFG.scene.lostSec) * 1000);
+}
+// 失敗の様子を見届けてから、動画を見てやり直すかを選べる（アプリだけ）
+function offerRetry() {
+  if (phase !== 'verdict' || conts >= CFG.ads.continues || !ads.rewardReady) return next();
+  const text = tr('contAd', { n: CFG.ads.continues - conts });
+  $('cont-ad').textContent = text;
+  $('cont-ad').hidden = false;
+  if (speak.isOn()) say(text, true);
+  timer = setTimeout(next, CFG.ads.offer * 1000);
+}
+async function retry() {
+  if (waiting || phase !== 'verdict') return;
+  clearTimeout(timer);
+  waiting = true;
+  const ok = await ads.rewarded();
+  waiting = false;
+  $('cont-ad').hidden = true;
+  if (!ok) { sound.resume(); return next(); }
+  conts++;
+  sound.stopFx();
+  heading = duel.rewind();
+  daze = reveal = null;
+  thrustOn = false;
+  nextCreak = duel.time + 5;
+  nextBreath = duel.time;
+  phase = 'listen';
+  startedAt = performance.now();
+  dive();
+  $('verdict').hidden = true;
+  $('fire').disabled = $('fwd').disabled = false;
+  drawAmmo();
+  back2play();
+  sound.play('ready');
+  hearVoices();
+  say(tr('dgo'));
 }
 function runDuel(dt, now) {
   duel.step(dt, heading, thrustOn || keys.up);
@@ -267,13 +353,15 @@ function finishDuel() {
   const d = duel, m = Math.round(d.closest);
   const sec = new Intl.NumberFormat(`${lang()}-u-nu-latn`, { style: 'unit', unit: 'second', unitDisplay: 'short', maximumFractionDigits: 0 }).format(d.quiet);
   const past = store.get('sonar.duel', []), kind = busy ? 'busy' : 'duel', bestKey = busy ? 'sonar.best.busy' : 'sonar.best';
-  const entry = { at: Date.now(), kind, whales: d.angered, end: d.over, sec: Math.round(d.time), quiet: Math.round(d.quiet), closest: m, shots: d.shots, pings: d.pings };
+  const entry = { at: Date.now(), kind, conts, whales: d.angered, end: d.over, sec: Math.round(d.time), quiet: Math.round(d.quiet), closest: m, shots: d.shots, pings: d.pings };
   const got = score(entry), best = Math.max(store.get(bestKey, 0), ...past.filter((e) => (e.kind ?? 'duel') === kind).map(score));
   store.set('sonar.duel', [entry, ...past].slice(0, 50));
   store.set(bestKey, Math.max(best, got));
   $('r-score').querySelector('strong').textContent = got;
   $('r-score').querySelector('em').textContent = got > best ? tr('newBest') : `${tr('best')} ${best}`;
-  shareLine = tr('dshare', { c: `${m} m`, q: sec }) + (busy ? `\n${tr('whales')}: ${d.angered}` : '');
+  shareLine = tr('dshare', { c: `${m} m`, q: sec }) + (busy ? `\n${tr('whales')}: ${d.angered}` : '') + (conts ? `\n${tr('conts')}: ${conts}` : '');
+  $('r-conts-row').hidden = !conts;
+  $('r-conts').textContent = conts;
   $('r-whale-row').hidden = !busy;
   $('r-whales').textContent = d.angered;
   $('r-how').textContent = tr(ENDS[d.over]);
@@ -455,6 +543,7 @@ function next() {
   else finish();
 }
 function leave() {
+  $('cont-ad').hidden = true;
   clearTimeout(timer);
   phase = 'idle';
   keys.left = keys.right = keys.up = thrustOn = false;
@@ -587,6 +676,7 @@ for (const b of document.querySelectorAll('[data-aid]')) b.addEventListener('cli
 $('fwd').addEventListener('click', () => { if (byAid()) $('fwd').classList.toggle('on', thrustOn = !thrustOn); });
 
 addEventListener('keydown', (e) => {
+  if (e.key === 'Escape' && (screen === 'pause' || screen === 'play')) { if (!e.repeat) $(screen === 'pause' ? 'resume' : 'quit').click(); return; }
   if (screen !== 'play') return;
   const onButton = e.target.tagName === 'BUTTON', once = !e.repeat;
   if (e.key === 'ArrowLeft') keys.left = true;
@@ -748,8 +838,8 @@ $('lang').addEventListener('change', (e) => applyLang(e.target.value, true));
 $('start').addEventListener('click', () => onStart('duel'));
 $('busy').addEventListener('click', () => onStart('busy'));
 $('ear-open').addEventListener('click', () => onStart('ear'));
-$('quiz').addEventListener('click', startQuiz);
-$('practice').addEventListener('click', () => { closeEar(); mode = 'practice'; begin(); });
+$('quiz').addEventListener('click', () => afterAd(() => { sound.resume(); startQuiz(); }));
+$('practice').addEventListener('click', () => { closeEar(); afterAd(() => { mode = 'practice'; begin(); }); });
 $('ear-back').addEventListener('click', () => { const back = quiz; closeEar(); back ? openEar() : show('title'); });
 speak.setup($('live'), store.get('sonar.voice', false));
 $('voice-row').hidden = !speak.canSpeak;
@@ -766,11 +856,18 @@ $('how-open').addEventListener('click', () => {
 $('sense').checked = senseOn;
 $('sense').addEventListener('change', (e) => { senseOn = e.target.checked; store.set('sonar.sense', senseOn); if (senseOn) navigator.vibrate?.(80); });
 if (isApp) {
-  $('privacy').hidden = false;
+  $('app-foot').hidden = false;
+  $('ver').textContent = APP_VERSION;
+  $('ad-set').addEventListener('click', ads.privacy);
+  ads.started.then(() => { $('ad-set').hidden = !ads.needPrivacy; });
+  ads.banner(true);
   // 端末の「戻る」。タイトルではアプリを閉じ、ほかの画面では1つ戻る
   onBack(() => {
+    if (ads.showing || waiting) return;
     if (screen === 'title') return exitApp();
     if (screen === 'play') return $('quit').click();
+    if (screen === 'pause') return $('give-up').click();
+    if (screen === 'how' || screen === 'result') return document.querySelector(`#${screen} [data-go]`).click();
     if (screen === 'ear') return $('ear-back').click();
     if (screen === 'replay-view') return leaveReplay();
     stopTest();
@@ -778,18 +875,22 @@ if (isApp) {
     show('title');
   });
 }
-for (const b of document.querySelectorAll('[data-go]')) b.addEventListener('click', () => { speak.hush(); show(b.dataset.go); });
+for (const b of document.querySelectorAll('[data-go]')) b.addEventListener('click', () => { speak.hush(); afterAd(() => show(b.dataset.go)); });
 $('heard').addEventListener('click', enter);
 $('replay').addEventListener('click', () => { sound.resume(); testSound(); });
 $('turn').addEventListener('change', (e) => { useTurn = e.target.checked; store.set('sonar.turn', useTurn); });
-$('quit').addEventListener('click', () => { speak.hush(); leave(); show('title'); });
+$('quit').addEventListener('click', () => { if (!pause()) toTitle(); });
+$('resume').addEventListener('click', () => afterAd(resume));
+$('give-up').addEventListener('click', () => afterAd(toTitle));
+$('cont-ad').addEventListener('click', retry);
 $('next').addEventListener('click', next);
-$('again').addEventListener('click', () => { sound.resume(); if (lastRun === 'quiz') { openEar(); startQuiz(); } else begin(); });
+$('again').addEventListener('click', () => afterAd(() => { sound.resume(); if (lastRun === 'quiz') { openEar(); startQuiz(); } else begin(); }));
 $('share').addEventListener('click', share);
 $('to-result').addEventListener('click', leaveReplay);
 $('watch').addEventListener('click', () => { sound.resume(); showReplay(); });
 document.addEventListener('visibilitychange', () => {
-  if (document.hidden) { speak.hush(); sense.stop(); releaseAll(); return sound.suspend(); }
+  if (ads.showing) return;
+  if (document.hidden) { pause(); speak.hush(); sense.stop(); releaseAll(); return sound.suspend(); }
   turn.reset();
   if (screen === 'play') { sound.resume(); keepAwake(); }
   if (screen === 'replay-view' || screen === 'ear') sound.resume();

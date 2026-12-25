@@ -4,4 +4,6 @@
     <string name="title_activity_main">Silent Sonar</string>
     <string name="package_name">jp.techgym.sonar</string>
     <string name="custom_url_scheme">jp.techgym.sonar</string>
+    <!-- AdMob のアプリ ID。いまは Google 公式のテスト用。Google Play に出す前に本番の ID に替える -->
+    <string name="admob_app_id" translatable="false">ca-app-pub-3940256099942544~3347511713</string>
 </resources>

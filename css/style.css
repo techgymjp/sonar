@@ -7,7 +7,7 @@ body { color: var(--ink); font: 16px/1.7 system-ui, -apple-system, "Hiragino San
 .screen {
   min-height: 100%; min-height: 100dvh; max-width: 480px; margin: auto;
   display: flex; flex-direction: column; justify-content: center; gap: 18px;
-  padding: calc(24px + env(safe-area-inset-top)) 24px calc(24px + env(safe-area-inset-bottom));
+  padding: calc(24px + env(safe-area-inset-top)) 24px calc(24px + env(safe-area-inset-bottom) + var(--banner-h, 0px)); /* 広告のバナーの分だけ空ける */
 }
 h1, h2, h3, p, ol, ul, dl, dd { margin: 0; }
 h1 { font-size: clamp(34px, 11vw, 52px); font-weight: 600; line-height: 1.25; text-align: center; text-wrap: balance; }
@@ -75,7 +75,9 @@ input { width: 24px; height: 24px; flex: none; accent-color: var(--light); }
 #kinds button.bad { border-color: var(--warm); color: var(--warm); }
 #ear-text { min-height: 1.7em; }
 #ear-wave { width: 100%; }
-#privacy { color: var(--dim); }
+#app-foot { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 0 16px; font-size: 13px; color: var(--dim); }
+#app-foot a, #app-foot button { color: inherit; font-size: inherit; width: auto; min-height: 44px; padding: 0; border: 0; display: grid; align-items: center; text-decoration: underline; }
+#cont-ad { border-color: var(--warm); color: var(--warm); }
 #ear-back { border-color: transparent; color: var(--dim); }
 /* 読み上げ機能やキーボードのための操作。選ばれたときだけ見える */
 #aids button { position: absolute; top: 70px; left: 50%; width: 160px; margin-left: -80px; opacity: 0; pointer-events: none; }

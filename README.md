@@ -23,6 +23,7 @@ https://techgymjp.github.io/sonar/
 | `js/speak.js` | 読み上げ |
 | `js/sense.js` | 音の向きと強さを、波形と振動でも表す設定 |
 | `js/native.js` | アプリのときだけの処理（戻るボタン、共有、読み上げ） |
+| `js/ads.js` | アプリのときだけの広告（AdMob）。ウェブ版では何もしない |
 | `js/turn.js` | スマホの向き |
 | `js/i18n.js` | 20言語の文言 |
 | `js/main.js` | 進行、操作、描画、結果、シェア |
@@ -37,7 +38,30 @@ https://techgymjp.github.io/sonar/
 
 ## Androidアプリ
 
-techgymjp/russell などと同じ構成（Capacitor 8、パッケージ名 `jp.techgym.sonar`）。広告は入れていない。
-`main` に push すると、GitHub Actions が動作確認用のAPKを作り、[Releases の android-latest](https://github.com/techgymjp/sonar/releases/tag/android-latest) に載せる。
-Google Play 用の署名付きAABは、鍵のある techgymjp/play-publisher で作る。ストアの文章と画像は [docs/store/listing.md](docs/store/listing.md)。
+techgymjp/jet-fighter と同じ構成（Capacitor 8、パッケージ名 `jp.techgym.sonar`）。
+`main` に push すると、GitHub Actions が動作確認用のAPK（テスト広告）を作る。
+
+- リリース画面：https://github.com/techgymjp/sonar/releases/tag/android-latest
+- APK：https://github.com/techgymjp/sonar/releases/latest/download/muon-senko.apk
+
+<img src="docs/apk-qr.png" width="200" alt="リリース画面のQRコード">
+
+Google Play 用の署名付きAABは、鍵のある techgymjp/play-publisher で作る（このリポジトリに `ANDROID_KEYSTORE_BASE64` など4つの Secrets を登録しても、Actions の Artifacts にできる）。鍵とパスワードはリポジトリに入れない。
+ストアの文章と画像は [docs/store/listing.md](docs/store/listing.md)。
 手元で動かすには `npm ci`、`npm run android:sync`、`npm run android:open`。
+
+### 広告
+
+| 種類 | 出す場面 |
+|---|---|
+| バナー | タイトル、遊び方、一時停止、結果の画面の下。音を聞く画面には出さない |
+| 全画面 | 遊び始める、もう一度、一時停止からの再開、タイトルに戻る、のたび |
+| 動画（見るかどうかは選べる） | 出撃に失敗したとき、見ると少し手前からやり直せる（1回の出撃で3回まで） |
+
+広告のあいだはゲームの音を止め、広告の音量も下げる。回数、戻す秒数、音量は `js/config.js` の `ads`。
+**本番のIDはまだ入っていない。** 受け取ったら `js/ads.js` の `production` と `android/app/src/main/res/values/strings.xml` の `admob_app_id` に入れる。空の種類は、本番のビルドでは出ない。
+確認用APKはテスト広告、Google Play 用のAABだけが本番の広告。本番の広告は自分でタップしない。
+
+## ライセンス
+
+著作権はテックジム株式会社に帰属する。許可なく複製、改変、再配布、公開、販売はできない。テックジムの受講生が学習目的で使うことは許可する（商用利用は禁止）。くわしくは [LICENSE](LICENSE)。

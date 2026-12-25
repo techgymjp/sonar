@@ -9,7 +9,15 @@ const gap = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
 export const bearing = (from, to) => Math.atan2(to.x - from.x, to.y - from.y) / RAD;
 
 /** on(出来事, 値) で、ピンや発見を画面側に知らせる。 */
-export function createDuel(on = () => {}, rand = Math.random, busy = false) {
+export function createDuel(on = () => {}, random = Math.random, busy = false) {
+  // 巻き戻したときに同じ動きになるよう、乱数の続きも控えられる形にする
+  let seed = Math.floor(random() * 4294967296);
+  const rand = () => {
+    seed = (seed + 0x6d2b79f5) | 0;
+    let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
   const C = CFG.duel;
   const between = ([a, b]) => a + rand() * (b - a);
   const me = { x: 0, y: 0, v: 0 };
@@ -50,6 +58,26 @@ export function createDuel(on = () => {}, rand = Math.random, busy = false) {
     }
   };
   let facing = 0;
+  // 1秒ごとの控え。失敗したとき、少し手前からやり直せるようにする
+  const saves = [];
+  const NUMBERS = ['angered', 'reload', 'time', 'noise', 'dist', 'closest', 'quiet', 'shots', 'pings', 'alert', 'lock', 'hunted'];
+  const save = (heading) => saves.push(structuredClone({
+    n: Object.fromEntries(NUMBERS.map((k) => [k, s[k]])), me, foe, others, torpedo: s.torpedo, known, goal, nextPing, seed, heading,
+    track: s.track.length, events: s.events.length, fired: s.fired.length,
+  }));
+  /** 失敗の少し手前に戻す。戻した時点の向きを返す。戻したぶんの成績と記録は消える。 */
+  s.rewind = () => {
+    const last = s.over === 'caught' ? s.events.findLast((e) => e.what === 'found')?.t - CFG.ads.backCaught : s.fired.at(-1).t - CFG.ads.backShot;
+    while (saves.length > 1 && saves.at(-1).n.time > last) saves.pop();
+    const b = structuredClone(saves.at(-1));
+    Object.assign(s, b.n, { torpedo: b.torpedo, over: null });
+    Object.assign(me, b.me);
+    Object.assign(foe, b.foe);
+    others.forEach((c, i) => Object.assign(c, b.others[i]));
+    ({ known, goal, nextPing, seed } = b);
+    for (const k of ['track', 'events', 'fired']) s[k].length = b[k];
+    return b.heading;
+  };
   const end = (how) => { landed(); record(facing); s.over = how; on('end', how); };
   patrol();
   foe.h = bearing(foe, goal);
@@ -108,6 +136,7 @@ export function createDuel(on = () => {}, rand = Math.random, busy = false) {
   s.step = (dt, heading, thrust) => {
     if (s.over) return;
     facing = heading;
+    if (!saves.length || s.time - saves.at(-1).n.time >= 1) save(heading);
     if (!s.track.length || s.time - s.track.at(-1).t >= C.trackSec) record(heading);
     s.time += dt;
     s.reload = Math.max(0, s.reload - dt);

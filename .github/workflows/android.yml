@@ -27,6 +27,8 @@ jobs:
     permissions:
       contents: write   # Release に APK を載せるため
     env:
+      # 署名鍵が登録されているときだけ Google Play 用の AAB を作る
+      HAS_KEYSTORE: ${{ secrets.ANDROID_KEYSTORE_BASE64 != '' }}
       VERSION_CODE: ${{ github.run_number }}
     steps:
       - uses: actions/checkout@v4
@@ -78,7 +80,7 @@ jobs:
           動作確認用の APK です（デバッグ署名。Google Play 版ではありません）。
 
           Android 端末でこのページを開き、下の muon-senko.apk をタップしてインストールしてください。
-          途中で「提供元不明のアプリ」のインストールを許可する必要があります。
+          広告はテスト用です。途中で「提供元不明のアプリ」のインストールを許可する必要があります。
 
           ビルド: v${VERSION_NAME} (build ${VERSION_CODE}) / コミット ${GITHUB_SHA}
           NOTES
@@ -88,3 +90,37 @@ jobs:
           else
             gh release create android-latest muon-senko.apk --target "$GITHUB_SHA" --title "$TITLE" --notes-file notes.md --latest
           fi
+
+      - name: Decode upload keystore
+        if: env.HAS_KEYSTORE == 'true'
+        env:
+          KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+        run: |
+          echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/upload.jks"
+          echo "ANDROID_KEYSTORE_PATH=$RUNNER_TEMP/upload.jks" >> "$GITHUB_ENV"
+
+      # Google Play 版だけ本番の広告に切り替える（動作確認用 APK はテスト広告のまま）
+      - name: Switch ads to production for the release build
+        if: env.HAS_KEYSTORE == 'true'
+        run: |
+          ADMOB_MODE=production npm run build:app
+          npx cap copy android
+          if grep -Eq "(banner|interstitial|rewarded): ''" js/ads.js; then
+            echo "::warning::本番の AdMob の ID がそろっていません。ID のない種類の広告は、この AAB では出ません"
+          fi
+
+      - name: Build signed release AAB (Google Play)
+        if: env.HAS_KEYSTORE == 'true'
+        working-directory: android
+        env:
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: ./gradlew bundleRelease --no-daemon
+
+      - name: Upload release AAB
+        if: env.HAS_KEYSTORE == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: muon-senko-release-aab
+          path: android/app/build/outputs/bundle/release/app-release.aab

@@ -23,6 +23,9 @@
 <link rel="modulepreload" href="js/replay.js">
 <link rel="modulepreload" href="js/scene.js">
 <link rel="modulepreload" href="js/native.js">
+<link rel="modulepreload" href="js/ads.js">
+<link rel="modulepreload" href="js/ads-config.js">
+<link rel="modulepreload" href="js/build-info.js">
 <link rel="modulepreload" href="js/sense.js">
 <link rel="modulepreload" href="js/speak.js">
 <link rel="modulepreload" href="js/turn.js">
@@ -43,6 +46,7 @@
     <button id="how-open" data-t="how">遊び方</button>
     <select id="lang" data-label="lang"></select>
   </div>
+  <div id="app-foot" hidden><span id="ver" dir="ltr"></span><a id="privacy" data-t="privacy" href="https://techgym.jp/privacy-policy/" target="_blank" rel="noopener"></a><button id="ad-set" data-t="adSet" hidden></button></div>
 </main>
 
 <main id="how" class="screen" hidden>
@@ -70,7 +74,6 @@
   <h3 data-t="ear"></h3>
   <p data-t="h5"></p>
   <p data-t="sit"></p>
-  <a id="privacy" data-t="privacy" href="https://techgym.jp/privacy-policy/" target="_blank" rel="noopener" hidden></a>
   <div class="stack"><button class="primary" data-go="title" data-t="back"></button></div>
 </main>
 
@@ -107,10 +110,11 @@
 <main id="play" hidden dir="ltr">
   <canvas id="view" aria-hidden="true"></canvas>
   <canvas id="surface" aria-hidden="true"></canvas>
-  <button id="quit" data-label="quit">✕</button>
+  <button id="quit" data-label="paused">✕</button>
   <div id="count"></div>
   <div id="verdict" hidden>
     <strong></strong><span></span>
+    <button id="cont-ad" hidden></button>
     <button id="next" data-t="next"></button>
   </div>
   <div id="aids">
@@ -118,6 +122,14 @@
   </div>
   <button id="fwd"><span data-t="fwd"></span></button>
   <button id="fire"><span><b></b><i></i></span></button>
+</main>
+
+<main id="pause" class="screen" hidden>
+  <h2 data-t="paused" tabindex="-1"></h2>
+  <div class="stack">
+    <button id="resume" class="primary" data-t="resume"></button>
+    <button id="give-up" data-t="home"></button>
+  </div>
 </main>
 
 <main id="replay-view" hidden>
@@ -136,6 +148,7 @@
     <div><dt data-t="shots"></dt><dd id="r-shots" dir="ltr"></dd></div>
     <div><dt data-t="pings"></dt><dd id="r-pings" dir="ltr"></dd></div>
     <div id="r-whale-row"><dt data-t="whales"></dt><dd id="r-whales" dir="ltr"></dd></div>
+    <div id="r-conts-row"><dt data-t="conts"></dt><dd id="r-conts" dir="ltr"></dd></div>
   </dl>
   <dl id="r-aim">
     <div><dt data-t="hits"></dt><dd id="r-hits" dir="ltr"></dd></div>
