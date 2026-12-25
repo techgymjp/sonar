@@ -169,6 +169,25 @@ function back2play() {
   nextFrame();
 }
 function toTitle() { speak.hush(); leave(); show('title'); }
+// 出てすぐのボタンは押せなくしておく。直前の操作の続きで押してしまうため
+const guards = {};
+function guard(id) {
+  clearTimeout(guards[id]);
+  $(id).disabled = true;
+  guards[id] = setTimeout(() => { $(id).disabled = false; }, CFG.guardSec * 1000);
+}
+// 文の切れ目でだけ折り返す（日本語と中国語は、単語の途中で折り返されてしまうため）
+function phrase(el, text) {
+  el.replaceChildren(...text.split(/(?<=[。、，])|(?=（)/).map((part) => Object.assign(document.createElement('span'), { className: 'part', textContent: part })));
+}
+function verdict(head, detail) {
+  $('verdict').hidden = !head;
+  $('play').classList.toggle('done', !!head);
+  if (!head) return;
+  phrase($('verdict').querySelector('strong'), head);
+  $('verdict').querySelector('strong + span').textContent = detail;
+  guard('next');
+}
 // 浮上の場面を出す、しまう
 let scene = null;
 const STILL = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -212,7 +231,7 @@ function sortie() {
   phase = 'listen';
   startedAt = performance.now();
   dive();
-  $('verdict').hidden = true;
+  verdict('');
   $('fire').disabled = false;
   drawAmmo();
   say(`${tr('dgo')} ${speak.isOn() ? tr('vc') : ''}`);
@@ -269,9 +288,7 @@ function endDuel(how) {
   sound.play(how === 'hit' ? 'hit' : 'miss');
   surface({ hit: 'hit', caught: 'lost' }[how] ?? 'empty');
   const head = tr(ENDS[how]);
-  $('verdict').querySelector('strong').textContent = head;
-  $('verdict').querySelector('span').textContent = '';
-  $('verdict').hidden = false;
+  verdict(head, '');
   say(head);
   if (how !== 'hit' && isApp && conts < CFG.ads.continues && ads.rewardReady) { timer = setTimeout(offerRetry, CFG.ads.offerAfter * 1000); return; }
   timer = setTimeout(next, (!scene?.ok ? CFG.nextSec : how === 'hit' ? CFG.scene.showSec : CFG.scene.lostSec) * 1000);
@@ -280,7 +297,7 @@ function endDuel(how) {
 function offerRetry() {
   if (phase !== 'verdict' || conts >= CFG.ads.continues || !ads.rewardReady) return next();
   const text = tr('contAd', { n: CFG.ads.continues - conts });
-  $('cont-ad').textContent = text;
+  phrase($('cont-ad'), text);
   $('cont-ad').hidden = false;
   if (speak.isOn()) say(text, true);
   timer = setTimeout(next, CFG.ads.offer * 1000);
@@ -303,7 +320,7 @@ async function retry() {
   phase = 'listen';
   startedAt = performance.now();
   dive();
-  $('verdict').hidden = true;
+  verdict('');
   $('fire').disabled = $('fwd').disabled = false;
   drawAmmo();
   back2play();
@@ -340,12 +357,13 @@ function showReplay() {
   const captions = duel.events.filter((e) => told[e.what]).map((e) => ({ t: e.t, text: tr(told[e.what]) }));
   $('caption').textContent = '';
   show('replay-view');
+  guard('to-result');
   sound.setSea(true);
   stopReplay = playReplay($('map'), duel, m, { me: tr('me'), enemy: tr('enemy'), whale: tr('whale'), cargo: tr('cargo'), captions }, {
     still: STILL,
-    onCaption: (t) => { $('caption').textContent = t; },
-    onPeak: () => { $('caption').textContent = line; sound.play('ready'); },
-    onDone: () => { $('caption').textContent = m.back ? line : over; say(`${over}. ${line}`); },
+    onCaption: (t) => phrase($('caption'), t),
+    onPeak: () => { phrase($('caption'), line); sound.play('ready'); },
+    onDone: () => { phrase($('caption'), m.back ? line : over); say(`${over}. ${line}`); },
   });
 }
 function finishDuel() {
@@ -364,7 +382,7 @@ function finishDuel() {
   $('r-conts').textContent = conts;
   $('r-whale-row').hidden = !busy;
   $('r-whales').textContent = d.angered;
-  $('r-how').textContent = tr(ENDS[d.over]);
+  phrase($('r-how'), tr(ENDS[d.over]));
   $('r-close').textContent = `${m} m`;
   $('r-quiet').textContent = sec;
   $('r-shots').textContent = d.shots;
@@ -495,7 +513,7 @@ function round() {
   phase = 'listen';
   startedAt = performance.now();
   dive();
-  $('verdict').hidden = true;
+  verdict('');
   $('fire').disabled = false;
   $('fire').classList.remove('wait');
   drawAmmo();
@@ -528,9 +546,7 @@ function judge() {
   if (hit) surface('hit');
   const head = tr(hit ? 'hit' : 'miss');
   const detail = hit ? tr('off', { n: Math.abs(err) }) : tr(err > 0 ? 'offR' : 'offL', { n: Math.abs(err) });
-  $('verdict').querySelector('strong').textContent = head;
-  $('verdict').querySelector('span').textContent = detail;
-  $('verdict').hidden = false;
+  verdict(head, detail);
   say(`${head}. ${detail}`);
   timer = setTimeout(next, (hit && scene?.ok ? CFG.scene.showSecShort : CFG.nextSec) * 1000);
 }
@@ -623,6 +639,7 @@ async function share() {
 // ---------- 指とキー ----------
 // 指ごとに見る。左下を押したまま、別の指でも同じ指でも向きを変えられる
 const fingers = new Map();
+let downOn = ''; // 最後に指を置いたボタン
 const TAP = 10; // これより動いたら「なぞり」とみなす（ピクセル）
 function releaseAll() {
   for (const f of fingers.values()) clearTimeout(f.hold);
@@ -633,6 +650,7 @@ function releaseAll() {
 $('play').addEventListener('pointerdown', (e) => {
   sound.resume();
   const at = e.target.closest?.('button')?.id ?? '';
+  downOn = at;
   const f = { x: e.clientX, x0: e.clientX, at, moved: false, hold: 0 };
   if (at === 'fwd') { thrustOn = true; $('fwd').classList.add('on'); }
   if (at === 'fire' && mode === 'duel') {
@@ -682,8 +700,8 @@ addEventListener('keydown', (e) => {
   if (e.key === 'ArrowLeft') keys.left = true;
   else if (e.key === 'ArrowRight') keys.right = true;
   else if (e.key === 'ArrowUp') keys.up = true;
-  else if (e.key === ' ' && !onButton) { if (once) phase === 'verdict' ? next() : fire(); }
-  else if (e.key === 'Enter' && !onButton) { if (once) phase === 'verdict' ? next() : mark(); }
+  else if (e.key === ' ' && !onButton) { if (once) phase === 'verdict' ? $('next').disabled || next() : fire(); }
+  else if (e.key === 'Enter' && !onButton) { if (once) phase === 'verdict' ? $('next').disabled || next() : mark(); }
   else if (e.key.toLowerCase() === 'p') { if (once) firePing(); }
   else return;
   e.preventDefault();
@@ -885,7 +903,7 @@ $('quit').addEventListener('click', () => { if (!pause()) toTitle(); });
 $('resume').addEventListener('click', () => afterAd(resume));
 $('give-up').addEventListener('click', () => afterAd(toTitle));
 $('cont-ad').addEventListener('click', retry);
-$('next').addEventListener('click', next);
+$('next').addEventListener('click', () => { if (byAid() || downOn === 'next') next(); }); // 「進む」に置いた指を離しただけなら、進まない
 $('again').addEventListener('click', () => afterAd(() => { sound.resume(); if (lastRun === 'quiz') { openEar(); startQuiz(); } else begin(); }));
 $('share').addEventListener('click', share);
 $('to-result').addEventListener('click', leaveReplay);

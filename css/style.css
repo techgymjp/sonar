@@ -66,6 +66,9 @@ input { width: 24px; height: 24px; flex: none; accent-color: var(--light); }
 #verdict { position: absolute; inset: auto 24px calc(34px + env(safe-area-inset-bottom)); max-width: 400px; margin: auto; display: grid; gap: 6px; text-align: center; }
 #verdict strong { font-size: 21px; font-weight: 600; line-height: 1.45; }
 #verdict button { margin-top: 10px; background: #02070bcc; }
+#next, #to-result { transition: opacity .3s; }
+#next:disabled, #to-result:disabled { opacity: .35; }
+.part { display: inline-block; }
 .hit #verdict { color: #fff; text-shadow: 0 1px 6px #02222ecc; }
 .hit #quit, .hit #count { color: #0d3a4e; }
 
@@ -106,8 +109,29 @@ dd small { font-size: .5em; color: var(--dim); font-weight: 400; }
 #r-past ul { list-style: none; padding: 0; font-variant-numeric: tabular-nums; }
 #r-past li { display: grid; grid-template-columns: 2fr 1fr 1fr; border-bottom: 1px solid var(--line); padding: 5px 0; font-size: 15px; }
 
-#live { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+#live { position: fixed; top: 0; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 #toast { position: fixed; left: 50%; bottom: 40px; transform: translateX(-50%); background: var(--ink); color: #04222d; border-radius: 20px; padding: 8px 20px; opacity: 0; pointer-events: none; transition: opacity .2s; }
 #toast.on { opacity: 1; }
 @media (prefers-reduced-motion: reduce) { .hit #surface { transition: none; } }
+/* 横画面。タイトルは左に題名、右にボタン。決着の文字は右側に置き、潜水艦と円を左へ寄せる */
+@media (orientation: landscape) and (max-height: 500px) {
+  #title { max-width: 860px; display: grid; grid-template-columns: 1fr 1fr; align-content: center; align-items: center; gap: 0 32px; padding-top: calc(12px + env(safe-area-inset-top)); padding-bottom: calc(12px + env(safe-area-inset-bottom) + var(--banner-h, 0px)); }
+  #title .mark { width: 34vh; align-self: end; }
+  #title h1 { font-size: clamp(26px, 5.6vw, 44px); grid-column: 1; align-self: start; }
+  #title .stack { grid-column: 2; grid-row: 1 / 3; gap: 8px; margin: 0; }
+  #title .stack > * { min-height: min(52px, 15vh); padding-block: 4px; }
+  #app-foot { grid-column: 1 / 3; }
+  #play #surface { left: -34%; width: 134%; }
+  #view { transition: transform .3s; }
+  .done #view { transform: translateX(-17%); }
+  #verdict { inset: 0 calc(16px + env(safe-area-inset-right)) 0 62%; max-width: 320px; align-content: center; }
+  #verdict strong { font-size: clamp(16px, 3.1vw, 21px); }
+}
 @media (max-height: 640px) { .screen { gap: 12px; } .mark { width: 24vh; } }
+@media (max-height: 640px) and (orientation: portrait) {
+  #title { gap: 8px; padding-block: 12px calc(12px + var(--banner-h, 0px)); }
+  #title .mark { width: 17vh; }
+  #title h1 { font-size: clamp(26px, 8vw, 36px); }
+  #title .stack { gap: 8px; margin-top: 4px; }
+  #title .stack > * { min-height: 48px; }
+}

@@ -90,7 +90,9 @@ export function playReplay(canvas, duel, moment, text, { onCaption, onPeak, onDo
       g.fillStyle = '#fff'; g.fillRect(-5, 16, 10, 5);
     }
     g.restore();
-    word(text[kind], X(x), Y(y) + 36, '#3a4d58', 13);
+    // 名前は画面の中に収める。船が画面の外にいる間は出さない
+    if (X(x) < 0 || X(x) > W || Y(y) < 0 || Y(y) > H) return;
+    word(text[kind], X(x), Y(y) + (Y(y) > H - 130 ? -36 : 36), '#3a4d58', 13);
   }
   const ME = '#0b4a6b', FOE = '#c2452d';
 
