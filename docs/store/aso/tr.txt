@@ -1,0 +1,23 @@
+■ Farklı bir denizaltı oyunu
+・Radar yok, harita yok. Sonar operatörü sensin ve düşman denizaltıyı yalnızca pervane sesinden takip ediyorsun.
+・360 derece ses. Sağı ve solu, önü ve arkayı sesin ne kadar net ya da boğuk olduğundan ayırt et. Kulaklıkla 3D ses canlanır.
+・Telefon elindeyken vücudunu çevir, ses de seninle birlikte döner. İstersen yalnızca parmağını kaydır.
+・İsabet edince bir su sütunu yükselir, ardından düşman 3D okyanusta yüzeye çıkıp teslim olur.
+・Her turun sonunda, yukarıdan görünen tekrar iki denizaltının gerçekte nasıl hareket ettiğini gösterir. Bazen tam arkandan geçmiştir.
+・Sessizce ne kadar uzun beklersen puanın o kadar yükselir. En iyi puanını geç.
+
+■ Daha iyi dinlemek için ipuçları
+・“{ear}” ile başla, sonra “{quiz}” ve “{aim}” bölümlerini dene.
+・Sesin en yüksek olduğu noktayı yavaşça geç, sonra biraz geri dön.
+・Ping’i ateş etmeden hemen önceki ana sakla.
+
+■ Bunları sevenler için
+・Denizaltılar, gemiler, sonar, torpido ve deniz savaşı oyunları
+・Gizlilik, taktik, denizde saklambaç ve sabır isteyen strateji
+・Ses oyunları, uzamsal ses ve kulaklıkla oynanan tek kişilik oyunlar
+・Sakin bir mola için internetsiz oynanan kısa oyunlar
+
+■ Ayarlar
+・“{sense}” yönü ve gücü ekranda ve titreşimle belirtir.
+・“{voice}” isabetleri ve kalan torpidoları söyler.
+・Uygulamada reklam vardır. Denizi dinlerken reklam çıkmaz.

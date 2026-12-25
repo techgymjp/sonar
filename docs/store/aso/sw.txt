@@ -1,0 +1,23 @@
+■ Mchezo tofauti wa nyambizi
+・Hakuna rada wala ramani. Wewe ndiye mwendesha sonari, ukifuatilia nyambizi adui kwa sauti ya rafadha yake pekee.
+・Sauti ya digrii 360. Tofautisha kushoto na kulia, mbele na nyuma, kwa jinsi sauti ilivyo wazi au iliyofifia. Ukitumia vipokea sauti, sauti ya 3D huwa hai zaidi.
+・Geuka ukiwa umeshika simu, na mwelekeo wa sauti utageuka pamoja nawe. Au telezesha kidole tu.
+・Ukilenga vyema, nguzo ya maji huruka juu, kisha adui huibuka kwenye bahari ya 3D na kujisalimisha.
+・Baada ya kila mzunguko, marudio yanayoonekana kutoka juu huonyesha jinsi nyambizi zote mbili zilivyosonga.
+・Kadiri unavyosubiri kimya kwa muda mrefu, ndivyo alama zinavyoongezeka.
+
+■ Vidokezo vya kusikiliza
+・Anza na “{ear}”, kisha jaribu “{quiz}” na “{aim}”.
+・Geuka polepole kupita mahali penye sauti kubwa zaidi, kisha rudi kidogo.
+・Hifadhi pingu kwa wakati wa kabla tu ya kurusha.
+
+■ Kwa wanaopenda
+・Nyambizi, meli, sonari, torpedo na michezo ya baharini
+・Michezo ya kujificha, mbinu, na mkakati unaohitaji subira
+・Michezo ya sauti, sauti ya pande zote na michezo ya mchezaji mmoja kwa vipokea sauti
+・Michezo mifupi ya nje ya mtandao, bila intaneti, kwa mapumziko tulivu
+
+■ Mipangilio
+・“{sense}” huonyesha mwelekeo na nguvu kwenye skrini na kwa mtetemo.
+・“{voice}” hutangaza shabaha iliyopigwa na torpedo zilizobaki.
+・Programu ina matangazo. Hayaonekani unaposikiliza bahari.

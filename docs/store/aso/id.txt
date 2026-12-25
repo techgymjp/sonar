@@ -1,0 +1,23 @@
+■ Game kapal selam yang berbeda
+・Tanpa radar, tanpa peta. Kamulah operator sonar yang melacak kapal selam musuh hanya dari suara baling-balingnya.
+・Suara 360 derajat. Bedakan kiri dan kanan, depan dan belakang, dari jelas atau teredamnya suara. Dengan headphone, audio 3D terasa nyata.
+・Putar badan sambil memegang ponsel, arah suara ikut berputar. Bisa juga cukup dengan menggeser layar.
+・Saat torpedo mengenai sasaran, semburan air naik, lalu musuh muncul di laut 3D dan menyerah.
+・Setelah selesai, tayangan ulang dari atas memperlihatkan gerakan kedua kapal selam yang sebenarnya.
+・Makin lama kamu menunggu dalam senyap, makin tinggi skornya. Kejar skor terbaikmu.
+
+■ Tips mendengarkan
+・Mulailah dari “{ear}”, lalu coba “{quiz}” dan “{aim}”.
+・Berputarlah perlahan melewati titik paling keras, lalu mundur sedikit.
+・Simpan ping untuk saat sebelum menembak.
+
+■ Cocok untuk kamu yang suka
+・Kapal selam, kapal laut, sonar, torpedo, dan game laut
+・Game menyelinap, taktik, petak umpet di laut, dan strategi yang butuh kesabaran
+・Game audio, suara spasial, dan game satu pemain dengan headphone
+・Game singkat offline untuk istirahat yang tenang
+
+■ Pengaturan
+・“{sense}” menunjukkan arah dan kekuatan suara di layar dan lewat getaran.
+・“{voice}” memberi tahu tembakan yang kena dan sisa torpedo.
+・Aplikasi ini berisi iklan. Iklan tidak muncul saat kamu mendengarkan laut.

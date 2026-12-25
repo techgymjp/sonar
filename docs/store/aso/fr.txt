@@ -1,0 +1,23 @@
+■ Un jeu de sous-marin différent
+・Ni radar ni carte. Vous êtes à l’écoute du sonar et suivez le sous-marin ennemi au seul bruit de son hélice.
+・Un son à 360 degrés. Gauche ou droite, devant ou derrière : tout s’entend à la netteté du bruit. Avec un casque, l’audio 3D prend vie.
+・Tournez-vous, téléphone en main, et le son tourne avec vous. Vous pouvez aussi glisser le doigt.
+・Un tir réussi soulève une colonne d’eau, puis l’ennemi émerge d’un océan en 3D et se rend.
+・Après chaque partie, une vue de dessus révèle les vrais déplacements des deux sous-marins.
+・Plus vous attendez en silence, plus le score monte.
+
+■ Conseils pour mieux écouter
+・Commencez par « {ear} », puis « {quiz} » et « {aim} ».
+・Tournez lentement au-delà du point le plus fort, puis revenez un peu.
+・Gardez le ping pour l’instant qui précède le tir.
+
+■ Pour ceux qui aiment
+・Les sous-marins, les navires, le sonar, les torpilles et les jeux navals
+・L’infiltration, la tactique, le cache-cache en mer et la stratégie patiente
+・Les jeux audio, le son spatial et les jeux solo au casque
+・Les parties courtes hors ligne pour une pause au calme
+
+■ Réglages
+・« {sense} » indique la direction et la force à l’écran et par vibration.
+・« {voice} » annonce les tirs réussis et les torpilles restantes.
+・L’application contient des publicités. Aucune n’apparaît pendant que vous écoutez la mer.

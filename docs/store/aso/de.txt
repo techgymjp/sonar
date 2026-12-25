@@ -1,0 +1,23 @@
+■ Das etwas andere U-Boot-Spiel
+・Kein Radar, keine Karte. Du sitzt am Sonar und verfolgst das feindliche U-Boot allein am Geräusch seiner Schraube.
+・Klang aus 360 Grad. Links und rechts, vorn und hinten erkennst du daran, wie klar oder dumpf es klingt. Mit Kopfhörern wirkt der 3D-Sound am besten.
+・Dreh dich mit dem Handy in der Hand, und der Klang dreht sich mit. Oder wische einfach.
+・Bei einem Treffer steigt eine Wassersäule auf, dann taucht der Gegner aus einem 3D-Meer auf und ergibt sich.
+・Nach jeder Runde zeigt eine Wiederholung von oben, wie sich beide U-Boote bewegt haben.
+・Je länger du still wartest, desto mehr Punkte gibt es.
+
+■ Tipps zum Lauschen
+・Beginne mit „{ear}“, dann „{quiz}“ und „{aim}“.
+・Dreh dich langsam über die lauteste Stelle hinaus und ein Stück zurück.
+・Heb dir den Ping für den Moment vor dem Schuss auf.
+
+■ Für alle, die das mögen
+・U-Boote, Schiffe, Sonar, Torpedos und Marinespiele
+・Schleichen, Taktik, Verstecken auf See und geduldige Strategie
+・Audiospiele, räumlicher Klang und Einzelspieler-Spiele mit Kopfhörern
+・Kurze Offline-Spiele für eine ruhige Pause
+
+■ Einstellungen
+・„{sense}“ macht Richtung und Stärke sichtbar und spürbar.
+・„{voice}“ sagt Treffer und übrige Torpedos an.
+・Die App enthält Werbung. Während du ins Meer lauschst, erscheint keine.

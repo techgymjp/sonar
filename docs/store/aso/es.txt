@@ -1,0 +1,23 @@
+■ Un juego de submarinos diferente
+・Sin radar ni mapa. Eres el operador de sonar y sigues al submarino enemigo solo por el sonido de su hélice.
+・Sonido de 360 grados. Distingue izquierda y derecha, delante y detrás, según lo claro o apagado que suene. Con auriculares, el audio 3D te envuelve.
+・Gira el cuerpo con el móvil en la mano y el sonido gira contigo. También puedes deslizar el dedo.
+・Si aciertas, se levanta una columna de agua y el enemigo emerge en un océano en 3D y se rinde.
+・Al terminar, una repetición vista desde arriba enseña cómo se movieron los dos submarinos.
+・Cuanto más tiempo esperes en silencio, más puntos. Supera tu récord.
+
+■ Consejos para escuchar mejor
+・Empieza por «{ear}» y prueba «{quiz}» y «{aim}».
+・Gira despacio hasta pasar el punto más fuerte y vuelve un poco atrás.
+・Guarda el ping para justo antes de disparar.
+
+■ Para quienes disfrutan de
+・Submarinos, barcos, sonar, torpedos y juegos navales
+・El sigilo, la táctica, el escondite en el mar y la estrategia con paciencia
+・Los juegos de audio, el sonido espacial y los juegos para un jugador con auriculares
+・Partidas cortas sin conexión para una pausa tranquila
+
+■ Ajustes
+・«{sense}» muestra la dirección y la fuerza en pantalla y con vibración.
+・«{voice}» anuncia los impactos y los torpedos que quedan.
+・La aplicación contiene anuncios. No aparecen mientras escuchas el mar.

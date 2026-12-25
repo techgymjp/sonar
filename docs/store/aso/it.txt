@@ -1,0 +1,23 @@
+■ Un gioco di sottomarini diverso
+・Niente radar, niente mappa. Sei l’addetto al sonar e segui il sottomarino nemico solo dal rumore della sua elica.
+・Suono a 360 gradi. Distingui sinistra e destra, davanti e dietro, da quanto il suono è nitido o ovattato. Con le cuffie l’audio 3D ti avvolge.
+・Gira il corpo con il telefono in mano e il suono gira con te. Oppure scorri il dito.
+・Se colpisci, si alza una colonna d’acqua e il nemico emerge da un oceano in 3D e si arrende.
+・Alla fine, un replay dall’alto mostra come si sono mossi davvero i due sottomarini.
+・Più a lungo aspetti in silenzio, più punti ottieni. Batti il tuo record.
+
+■ Consigli per ascoltare meglio
+・Comincia da “{ear}”, poi prova “{quiz}” e “{aim}”.
+・Gira piano oltre il punto più forte, poi torna un po’ indietro.
+・Conserva il ping per il momento prima del lancio.
+
+■ Per chi ama
+・Sottomarini, navi, sonar, siluri e giochi navali
+・Azione furtiva, tattica, nascondino in mare e strategia paziente
+・Giochi audio, suono spaziale e giochi per un giocatore con le cuffie
+・Partite brevi offline per una pausa tranquilla
+
+■ Impostazioni
+・“{sense}” indica direzione e intensità sullo schermo e con la vibrazione.
+・“{voice}” annuncia i colpi a segno e i siluri rimasti.
+・L’app contiene annunci. Non compaiono mentre ascolti il mare.

@@ -1,0 +1,23 @@
+■ Một trò chơi tàu ngầm khác biệt
+・Không radar, không bản đồ. Bạn là người vận hành sonar, lần theo tàu ngầm địch chỉ bằng tiếng chân vịt của nó.
+・Âm thanh 360 độ. Phân biệt trái và phải, trước và sau qua việc âm thanh rõ hay đục. Đeo tai nghe, âm thanh 3D sẽ sống động hơn nhiều.
+・Cầm điện thoại và xoay người, hướng âm thanh cũng xoay theo bạn. Hoặc bạn chỉ cần vuốt màn hình.
+・Khi bắn trúng, cột nước bốc lên, rồi tàu địch nổi lên giữa đại dương 3D và đầu hàng.
+・Sau mỗi lượt, đoạn xem lại từ trên cao cho thấy hai tàu ngầm đã thật sự di chuyển ra sao. Có khi địch vừa đi ngay sau lưng bạn.
+・Càng chờ lâu trong im lặng, điểm càng cao. Hãy vượt qua điểm cao nhất của mình.
+
+■ Mẹo lắng nghe
+・Bắt đầu với “{ear}”, sau đó thử “{quiz}” và “{aim}”.
+・Xoay chậm qua chỗ nghe to nhất rồi lùi lại một chút để tìm đúng chính diện.
+・Hãy để dành ping cho khoảnh khắc trước khi khai hỏa.
+
+■ Dành cho người yêu thích
+・Tàu ngầm, tàu biển, sonar, ngư lôi và game hải chiến
+・Game ẩn nấp, chiến thuật, trốn tìm trên biển và chiến lược cần kiên nhẫn
+・Game âm thanh, âm thanh không gian và game một người chơi với tai nghe
+・Game ngắn chơi ngoại tuyến, không cần mạng, cho lúc nghỉ yên tĩnh
+
+■ Cài đặt
+・“{sense}” cho biết hướng và độ mạnh trên màn hình và qua rung.
+・“{voice}” thông báo khi bắn trúng và số ngư lôi còn lại.
+・Ứng dụng có quảng cáo. Quảng cáo không xuất hiện khi bạn đang lắng nghe biển.

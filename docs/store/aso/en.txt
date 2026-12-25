@@ -1,0 +1,23 @@
+■ What makes this submarine game different
+・No radar, no map. You are the sonar operator, tracking an enemy sub by the sound of its propeller alone.
+・360-degree audio. Tell left from right, and front from back, by how clear or muffled each sound is. Headphones bring the 3D sound to life.
+・Turn your body with the phone in hand and the sound field turns with you. Prefer to stay still? Just swipe.
+・A hit throws up a column of water, then the enemy boat rises out of a 3D ocean and surrenders.
+・After each round, a top-down replay shows what both submarines really did. Sometimes it passed right behind you.
+・The longer you wait in silence, the higher your score. Chase your best.
+
+■ Tips for better listening
+・Start with “{ear}”. Learn the three sounds, then try “{quiz}” and “{aim}”.
+・Turn slowly past the loudest point, then come back a little to find dead ahead.
+・Save your ping for the moment before you fire.
+
+■ For players who enjoy
+・Submarines, ships, sonar, torpedoes and naval games
+・Stealth and tactics, hide and seek at sea, and patient strategy over fast shooting
+・Audio games, spatial sound and focused single-player games with headphones
+・Short offline games for a quiet break
+
+■ Settings
+・“{sense}” displays direction and strength on screen and through vibration.
+・“{voice}” speaks hits and remaining torpedoes.
+・The app contains ads. None appear while you are listening to the sea.
