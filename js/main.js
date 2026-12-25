@@ -1,6 +1,8 @@
 import { CFG } from './config.js';
 import * as sound from './audio.js';
 import * as speak from './speak.js';
+import * as sense from './sense.js';
+import { isApp, onBack, exitApp, shareApp } from './native.js';
 import * as turn from './turn.js';
 import { createDuel, bearing, peak, score } from './duel.js';
 import { playReplay } from './replay.js';
@@ -140,10 +142,16 @@ let duel = null, lines = [], reveal = null, heardAt = -1e9, nextCreak = 0, nextB
 const relTo = (o) => bearing(duel.me, o) - heading;
 const voiceOf = (c, i) => (c.kind === 'cargo' ? 'cargo' : `whale${i % 2}`);
 const ENDS = { hit: 'hit', caught: 'lose', empty: 'empty', cargo: 'cargoEnd' };
+let senseOn = store.get('sonar.sense', false);
 let daze = null; // クジラに体当たりされたあと
 function hearAll(now) {
   sound.point('enemy', relTo(duel.foe), now, sound.carry(duel.dist, duel.noise));
   duel.others.forEach((c, i) => sound.point(voiceOf(c, i), relTo(c), now, sound.carry(Math.hypot(c.x - duel.me.x, c.y - duel.me.y), duel.noise)));
+}
+// いま聞こえている音の [種類, 強さ]
+function heardNow() {
+  if (mode === 'practice') return [['enemy', sense.level(enemyAt - heading, { screw: 1 })]];
+  return [duel.foe, ...duel.others].map((c) => [c.kind ?? 'enemy', sense.level(relTo(c), sound.carry(Math.hypot(c.x - duel.me.x, c.y - duel.me.y), duel.noise))]);
 }
 function sortie() {
   clearTimeout(timer);
@@ -307,12 +315,29 @@ function openEar() {
   sound.setSea(true);
   show('ear');
   if (speak.isOn()) say(`${tr('ear')}. ${tr('earNote')}`);
+  $('ear-wave').hidden = !senseOn;
+  if (senseOn) requestAnimationFrame(earFrame);
+}
+// 耳ならしの音を、波形と振動でも見せる
+let earSound = null;
+function earFrame(now) {
+  if (screen !== 'ear' || !senseOn) return;
+  requestAnimationFrame(earFrame);
+  const c = $('ear-wave').getContext('2d'), { width: w, height: h } = $('ear-wave');
+  c.clearRect(0, 0, w, h);
+  c.strokeStyle = '#9fe8ff'; c.lineWidth = 3;
+  c.beginPath();
+  for (let i = 0; i <= 160; i++) c.lineTo((i / 160) * w, h / 2 + (earSound ? 50 * Math.sin((i / 160) * Math.PI) * sense.wave([earSound], i / 160, now / 1000) : 0));
+  c.stroke();
+  if (earSound) sense.buzz([earSound], now);
 }
 function listen(k) {
   sound.resume();
   speak.hush();
   if (playingKind) { sound.voiceOff(kindVoice[playingKind], 0.3); kindButton(playingKind).classList.remove('on'); }
+  earSound = null;
   if (playingKind === k) { playingKind = ''; return; }
+  earSound = [k, sense.level(0, sound.carry(100))];
   playingKind = k;
   kindButton(k).classList.add('on');
   sound.point(kindVoice[k], 0, true, sound.carry(100));
@@ -331,7 +356,9 @@ function ask() {
   drawKinds();
   $('ear-text').textContent = `${quiz.log.length + 1} / ${CFG.ear.rounds}  ${tr('q')}`;
   if (speak.isOn()) say(`${quiz.log.length + 1}. ${tr('q')}`);
-  sound.point(kindVoice[quiz.now], (Math.random() * 2 - 1) * CFG.ear.spreadDeg, true, sound.carry(a + Math.random() * (b - a)));
+  const at = (Math.random() * 2 - 1) * CFG.ear.spreadDeg, far = sound.carry(a + Math.random() * (b - a));
+  sound.point(kindVoice[quiz.now], at, true, far);
+  earSound = [quiz.now, Math.max(0.45, sense.level(at, far))]; // 向きは問わないので、見える大きさは保つ
   sound.voiceOn(kindVoice[quiz.now]);
 }
 function answer(k) {
@@ -339,6 +366,8 @@ function answer(k) {
   quiz.open = false;
   const ok = k === quiz.now;
   quiz.log.push({ is: quiz.now, said: k });
+  earSound = null;
+  sense.stop();
   sound.allOff(0.5);
   sound.play(ok ? 'right' : 'miss');
   kindButton(quiz.now).classList.add('good');
@@ -352,6 +381,8 @@ function closeEar() {
   clearTimeout(timer);
   quiz = null;
   playingKind = '';
+  earSound = null;
+  sense.stop();
   sound.allOff(0.3);
   sound.setSea(false);
 }
@@ -478,6 +509,7 @@ function finish() {
 }
 async function share() {
   const text = `${shareLine}\n${fullTitle()}`;
+  if (await shareApp(text, URL_SHARE)) return;
   if (navigator.share) {
     try { return await navigator.share({ text, url: URL_SHARE }); }
     catch (e) { if (e.name === 'AbortError') return; }
@@ -678,13 +710,16 @@ function frame(now) {
   ray(deg, len, '#3f7f93', 1.2);
 
   if (phase === 'listen') {
-    const amp = CFG.view.waveShowsSignal ? 2 + 12 * sound.hearing(rel).screw : mode === 'duel' ? 4 + 12 * duel.noise : 5; // 自分が音を立てると乱れる
+    const list = senseOn ? heardNow() : null;
+    if (list) sense.buzz(list, now);
+    const amp = mode === 'duel' ? 4 + 12 * duel.noise : 5; // 自分が音を立てると乱れる
     g.rotate((deg * Math.PI) / 180);
     g.strokeStyle = '#9fe8ff'; g.lineWidth = 1.4;
     g.beginPath();
     for (let i = 0; i <= 40; i++) {
       const p = i / 40, t = now / 1000;
-      const x = Math.sin(p * Math.PI) * amp * (Math.sin(p * 31 - t * 7) * 0.65 + Math.sin(p * 53 + t * 5) * 0.35);
+      const x = Math.sin(p * Math.PI) * amp * (Math.sin(p * 31 - t * 7) * 0.65 + Math.sin(p * 53 + t * 5) * 0.35)
+        + (list ? Math.sin(p * Math.PI) * CFG.sense.width * sense.wave(list, p, t) : 0);
       g.lineTo(x, -len * (0.45 + p * 0.35));
     }
     g.stroke();
@@ -728,6 +763,21 @@ $('how-open').addEventListener('click', () => {
   show('how');
   if (speak.isOn()) say([...document.querySelectorAll('#how h2, #how h3, #how li, #how > p:not([hidden])')].map((el) => el.textContent).join(' '));
 });
+$('sense').checked = senseOn;
+$('sense').addEventListener('change', (e) => { senseOn = e.target.checked; store.set('sonar.sense', senseOn); if (senseOn) navigator.vibrate?.(80); });
+if (isApp) {
+  $('privacy').hidden = false;
+  // 端末の「戻る」。タイトルではアプリを閉じ、ほかの画面では1つ戻る
+  onBack(() => {
+    if (screen === 'title') return exitApp();
+    if (screen === 'play') return $('quit').click();
+    if (screen === 'ear') return $('ear-back').click();
+    if (screen === 'replay-view') return leaveReplay();
+    stopTest();
+    speak.hush();
+    show('title');
+  });
+}
 for (const b of document.querySelectorAll('[data-go]')) b.addEventListener('click', () => { speak.hush(); show(b.dataset.go); });
 $('heard').addEventListener('click', enter);
 $('replay').addEventListener('click', () => { sound.resume(); testSound(); });
@@ -739,7 +789,7 @@ $('share').addEventListener('click', share);
 $('to-result').addEventListener('click', leaveReplay);
 $('watch').addEventListener('click', () => { sound.resume(); showReplay(); });
 document.addEventListener('visibilitychange', () => {
-  if (document.hidden) { releaseAll(); return sound.suspend(); }
+  if (document.hidden) { speak.hush(); sense.stop(); releaseAll(); return sound.suspend(); }
   turn.reset();
   if (screen === 'play') { sound.resume(); keepAwake(); }
   if (screen === 'replay-view' || screen === 'ear') sound.resume();

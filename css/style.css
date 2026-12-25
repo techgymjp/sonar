@@ -74,6 +74,8 @@ input { width: 24px; height: 24px; flex: none; accent-color: var(--light); }
 #kinds button.good { background: var(--light); color: #04222d; }
 #kinds button.bad { border-color: var(--warm); color: var(--warm); }
 #ear-text { min-height: 1.7em; }
+#ear-wave { width: 100%; }
+#privacy { color: var(--dim); }
 #ear-back { border-color: transparent; color: var(--dim); }
 /* 読み上げ機能やキーボードのための操作。選ばれたときだけ見える */
 #aids button { position: absolute; top: 70px; left: 50%; width: 160px; margin-left: -80px; opacity: 0; pointer-events: none; }

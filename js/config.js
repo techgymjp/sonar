@@ -122,6 +122,9 @@ export const CFG = {
   // ---- 耳ならし ----
   ear: { rounds: 10, spreadDeg: 60, dist: [110, 260], nextSec: 1.8 },
 
+  // ---- 音を波形と振動でも表す設定 ----
+  sense: { width: 20, curve: 0.8, gain: 1.25, buzzFrom: 0.28, buzzEvery: [1.7, 0.55] },
+
   // ---- 読み上げ ----
   voice: { rate: 1.1, volume: 0.9 },
 
@@ -170,7 +173,5 @@ export const CFG = {
     ringMeters: 480,    // 円の半径が何メートルにあたるか（出撃）
     fps: 30,            // 描く回数の上限（軽くするため）
     maxDpr: 1.5,        // 描く細かさの上限（軽くするため）
-    waveShowsSignal: false, // true にすると、波形の大きさで正面が分かる。
-                            // 段階1は「耳だけで分かるか」を見るので false
   },
 };

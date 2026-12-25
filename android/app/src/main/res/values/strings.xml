@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Silent Sonar</string>
+    <string name="title_activity_main">Silent Sonar</string>
+    <string name="package_name">jp.techgym.sonar</string>
+    <string name="custom_url_scheme">jp.techgym.sonar</string>
+</resources>

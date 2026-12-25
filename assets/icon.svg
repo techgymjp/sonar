@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1080 1080">
+  <defs>
+    <radialGradient id="sea" cx=".5" cy=".5" r=".62"><stop offset="0" stop-color="#0d4256"/><stop offset=".5" stop-color="#06202c"/><stop offset="1" stop-color="#02070b"/></radialGradient>
+    <linearGradient id="hull" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#e9fbff"/><stop offset=".55" stop-color="#9fe8ff"/><stop offset="1" stop-color="#3f9dbb"/></linearGradient>
+  </defs>
+  <rect width="1080" height="1080" fill="url(#sea)"/>
+  <!-- 音の輪 -->
+  <g fill="none" stroke="#9fe8ff" stroke-linecap="round">
+    <path d="M330 435a235 235 0 0 1 420 0" stroke-width="20" opacity=".9"/>
+    <path d="M262 390a315 315 0 0 1 556 0" stroke-width="15" opacity=".5"/>
+    <path d="M330 690a235 235 0 0 0 420 0" stroke-width="20" opacity=".9"/>
+    <path d="M262 735a315 315 0 0 0 556 0" stroke-width="15" opacity=".5"/>
+  </g>
+  <!-- 潜水艦（横から見た形。旗や番号は付けない） -->
+  <g fill="url(#hull)">
+    <path d="M500 505l12-72q2-12 14-12h72q12 0 14 12l10 72z"/>
+    <path d="M556 425v-42h12v42zM582 425v-26h10v26z"/>
+    <path d="M296 566q40-66 190-70h190q104 4 116 70q-12 66-116 70h-190q-150-4-190-70z"/>
+    <path d="M300 566l-34-70h30l44 50zM300 566l-34 70h30l44-50z"/>
+  </g>
+</svg>

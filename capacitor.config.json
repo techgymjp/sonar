@@ -1,0 +1,8 @@
+{
+  "appId": "jp.techgym.sonar",
+  "appName": "無音潜航",
+  "webDir": "www",
+  "android": {
+    "backgroundColor": "#02070b"
+  }
+}

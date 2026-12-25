@@ -6,6 +6,7 @@
 <title>無音潜航</title>
 <meta name="description" content="画面は真っ暗。耳だけで敵の潜水艦を見つけ出せ。スマホを向けて音を探す潜水艦ゲーム。">
 <meta name="theme-color" content="#02070b">
+<!-- web-only -->
 <meta property="og:type" content="website">
 <meta property="og:title" content="無音潜航 / Silent Sonar: Submarine Hunt">
 <meta property="og:description" content="画面は真っ暗。耳だけで敵の潜水艦を見つけ出せ。The screen is dark. Find the submarine by ear.">
@@ -14,12 +15,15 @@
 <meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="img/icon.png">
 <link rel="apple-touch-icon" href="img/icon.png">
+<!-- /web-only -->
 <link rel="stylesheet" href="css/style.css">
 <link rel="modulepreload" href="js/config.js">
 <link rel="modulepreload" href="js/audio.js">
 <link rel="modulepreload" href="js/duel.js">
 <link rel="modulepreload" href="js/replay.js">
 <link rel="modulepreload" href="js/scene.js">
+<link rel="modulepreload" href="js/native.js">
+<link rel="modulepreload" href="js/sense.js">
 <link rel="modulepreload" href="js/speak.js">
 <link rel="modulepreload" href="js/turn.js">
 <link rel="modulepreload" href="js/i18n.js">
@@ -66,6 +70,7 @@
   <h3 data-t="ear"></h3>
   <p data-t="h5"></p>
   <p data-t="sit"></p>
+  <a id="privacy" data-t="privacy" href="https://techgym.jp/privacy-policy/" target="_blank" rel="noopener" hidden></a>
   <div class="stack"><button class="primary" data-go="title" data-t="back"></button></div>
 </main>
 
@@ -78,6 +83,7 @@
   <p data-t="no"></p>
   <label id="turn-row" hidden><input type="checkbox" id="turn"><span data-t="turn"></span></label>
   <label id="voice-row"><input type="checkbox" id="voice"><span data-t="voice"></span></label>
+  <label><input type="checkbox" id="sense"><span data-t="sense"></span></label>
   <p id="denied" class="note" data-t="denied" hidden></p>
   <p class="note" data-t="sit"></p>
   <div class="stack">
@@ -89,6 +95,7 @@
 <main id="ear" class="screen" hidden>
   <h2 data-t="ear" tabindex="-1"></h2>
   <p id="ear-text" aria-live="off"></p>
+  <canvas id="ear-wave" width="640" height="120" aria-hidden="true" hidden></canvas>
   <div id="kinds" class="stack"></div>
   <div id="ear-menu" class="stack">
     <button id="quiz" class="primary" data-t="quiz"></button>
