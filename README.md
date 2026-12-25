@@ -59,7 +59,7 @@ Google Play 用の署名付きAABは、鍵のある techgymjp/play-publisher で
 | 動画（見るかどうかは選べる） | 出撃に失敗したとき、見ると少し手前からやり直せる（1回の出撃で3回まで） |
 
 広告のあいだはゲームの音を止め、広告の音量も下げる。回数、戻す秒数、音量は `js/config.js` の `ads`。
-本番のIDは `js/ads.js` の `production` と `android/app/src/main/res/values/strings.xml` の `admob_app_id`。**動画のIDはまだ入っていない。** 空の種類は、本番のビルドでは出ない。
+本番のIDは `js/ads.js` の `production` と `android/app/src/main/res/values/strings.xml` の `admob_app_id`。空にした種類は、本番のビルドでは出ない。
 確認用APKはテスト広告、Google Play 用のAABだけが本番の広告。本番の広告は自分でタップしない。
 
 ## ライセンス
