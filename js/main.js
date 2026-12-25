@@ -12,7 +12,7 @@ import { createScene } from './scene.js';
 import { LANGS, detect, setLang, lang, tr, fullTitle } from './i18n.js';
 
 const $ = (id) => document.getElementById(id);
-const URL_SHARE = 'https://techgymjp.github.io/sonar/';
+const URL_SHARE = 'https://techgym.jp/column/claude-code-game-sonar/';
 const TOUCH = isApp || matchMedia('(pointer: coarse)').matches;
 const store = {
   get(k, d) { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } },
