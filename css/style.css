@@ -79,6 +79,7 @@ input { width: 24px; height: 24px; flex: none; accent-color: var(--light); }
 #ear-text { min-height: 1.7em; }
 #ear-wave { width: 100%; }
 #app-foot { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 0 16px; font-size: 13px; color: var(--dim); }
+#gplay { align-self: center; display: grid; align-items: center; min-height: 44px; font-size: 14px; color: var(--dim); text-align: center; }
 #app-foot a, #app-foot button { color: inherit; font-size: inherit; width: auto; min-height: 44px; padding: 0; border: 0; display: grid; align-items: center; text-decoration: underline; }
 #cont-ad { border-color: var(--warm); color: var(--warm); }
 #ear-back { border-color: transparent; color: var(--dim); }
